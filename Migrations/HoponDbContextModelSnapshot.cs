@@ -468,6 +468,32 @@ namespace Hopon.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CreatedAt = new DateTime(2026, 7, 25, 21, 34, 22, 795, DateTimeKind.Utc).AddTicks(9955),
+                            FullName = "Legacy Demo Passenger 1",
+                            IsActive = true,
+                            PhoneNumber = "+27000000001"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CreatedAt = new DateTime(2026, 7, 25, 21, 34, 22, 795, DateTimeKind.Utc).AddTicks(9958),
+                            FullName = "Legacy Demo Passenger 2",
+                            IsActive = true,
+                            PhoneNumber = "+27000000002"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CreatedAt = new DateTime(2026, 7, 25, 21, 34, 22, 795, DateTimeKind.Utc).AddTicks(9961),
+                            FullName = "Legacy Demo Passenger 3",
+                            IsActive = true,
+                            PhoneNumber = "+27000000003"
+                        });
                 });
 
             modelBuilder.Entity("Hopon.Api.Models.BoardingLog", b =>
