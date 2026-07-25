@@ -324,7 +324,7 @@ namespace Hopon.Api.Migrations
                     b.Property<DateTime>("PurchaseDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("SetNumber")
+                    b.Property<string>("SeatNumber")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("TicketReference")
