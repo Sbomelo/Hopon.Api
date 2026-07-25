@@ -174,5 +174,36 @@ public class HoponDbContext : DbContext
                 entity.Property( o => o.OtpCodeHash).HasMaxLength(255).IsRequired();
         });
 
+
+        //Seeding initial data
+        modelBuilder.Entity<User>().HasData(
+            new User {
+                Id = 1, 
+                FullName = "Legacy Demo Passenger 1", 
+                PhoneNumber = "+27000000001",
+                CreatedAt = DateTime.UtcNow, 
+                IsActive = true
+                },
+
+            new User {
+                Id = 2,
+                FullName = "Legacy Demo Passenger 2",
+                PhoneNumber = "+27000000002",
+                CreatedAt = DateTime.UtcNow,
+                IsActive = true
+            },
+
+            new User
+            {
+                Id = 3,
+                FullName = "Legacy Demo Passenger 3",
+                PhoneNumber = "+27000000003",
+                CreatedAt = DateTime.UtcNow,
+                IsActive = true
+            }
+
+            );
+
+
     }
 }
