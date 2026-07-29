@@ -40,6 +40,14 @@ public class HoponDbContext : DbContext
                 .HasForeignKey<EmergencyContact>(ec => ec.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+        //Driver
+        modelBuilder.Entity<Driver>(entity =>
+        {
+            entity.HasIndex(d => d.Username).IsUnique();
+            entity.Property(d => d.Username).HasMaxLength(100).IsRequired();
+            entity.Property(d => d.PasswordHash).HasMaxLength(255).IsRequired();
+        });
+
 
         //Route Stop
         modelBuilder.Entity<RouteStop>()
@@ -203,6 +211,20 @@ public class HoponDbContext : DbContext
             }
 
             );
+
+        //Seed demo driver
+        modelBuilder.Entity<Driver>().HasData(
+            new Driver
+            {
+                Id = 1,
+                FullName = "Legacy Demo Driver",
+                PhoneNumber = "+27000000004",
+                Username = "driver1",
+                PasswordHash = "$2b$12$5kelJlXhE8UnpzE.5kdkzOIzeXCJMuK19Q/1r18xmjQ7ElE0I.Jni",
+                IsActive = true,
+                CreatedAt = new DateTime(2026, 7, 29, 0, 0, 0, DateTimeKind.Utc)
+            }
+        );
 
 
     }
