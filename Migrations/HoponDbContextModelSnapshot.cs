@@ -112,13 +112,38 @@ namespace Hopon.Api.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
                     b.Property<string>("PhoneNumber")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.HasKey("Id");
 
+                    b.HasIndex("Username")
+                        .IsUnique();
+
                     b.ToTable("Drivers");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 2,
+                            CreatedAt = new DateTime(2026, 7, 29, 0, 0, 0, 0, DateTimeKind.Utc),
+                            FullName = "Legacy Demo Driver",
+                            IsActive = true,
+                            PasswordHash = "$2b$12$5kelJlXhE8UnpzE.5kdkzOIzeXCJMuK19Q/1r18xmjQ7ElE0I.Jni",
+                            PhoneNumber = "+27000000004",
+                            Username = "driver1"
+                        });
                 });
 
             modelBuilder.Entity("Hopon.Api.Models.EmergencyContact", b =>
@@ -473,7 +498,7 @@ namespace Hopon.Api.Migrations
                         new
                         {
                             Id = 1,
-                            CreatedAt = new DateTime(2026, 7, 25, 21, 34, 22, 795, DateTimeKind.Utc).AddTicks(9955),
+                            CreatedAt = new DateTime(2026, 8, 4, 13, 1, 46, 336, DateTimeKind.Utc).AddTicks(9378),
                             FullName = "Legacy Demo Passenger 1",
                             IsActive = true,
                             PhoneNumber = "+27000000001"
@@ -481,7 +506,7 @@ namespace Hopon.Api.Migrations
                         new
                         {
                             Id = 2,
-                            CreatedAt = new DateTime(2026, 7, 25, 21, 34, 22, 795, DateTimeKind.Utc).AddTicks(9958),
+                            CreatedAt = new DateTime(2026, 8, 4, 13, 1, 46, 336, DateTimeKind.Utc).AddTicks(9382),
                             FullName = "Legacy Demo Passenger 2",
                             IsActive = true,
                             PhoneNumber = "+27000000002"
@@ -489,7 +514,7 @@ namespace Hopon.Api.Migrations
                         new
                         {
                             Id = 3,
-                            CreatedAt = new DateTime(2026, 7, 25, 21, 34, 22, 795, DateTimeKind.Utc).AddTicks(9961),
+                            CreatedAt = new DateTime(2026, 8, 4, 13, 1, 46, 336, DateTimeKind.Utc).AddTicks(9384),
                             FullName = "Legacy Demo Passenger 3",
                             IsActive = true,
                             PhoneNumber = "+27000000003"

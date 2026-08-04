@@ -216,7 +216,7 @@ public class HoponDbContext : DbContext
         modelBuilder.Entity<Driver>().HasData(
             new Driver
             {
-                Id = 1,
+                Id = 2,
                 FullName = "Legacy Demo Driver",
                 PhoneNumber = "+27000000004",
                 Username = "driver1",
