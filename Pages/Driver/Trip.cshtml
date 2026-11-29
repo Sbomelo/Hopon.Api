@@ -80,6 +80,8 @@ else
             <input type="hidden" name="LocationTripId" value="@t.TripId" />
             <label><input type="checkbox" id="gps-auto" /> Share automatically every 10 seconds</label>
             <p id="gps-indicator" hidden>Auto-sharing location</p>
+            <p id="gps-awake-note" hidden>Keep this screen on and this page open while sharing.</p>
+            <p id="gps-stale" role="status" hidden>No fix has reached Hopon for 60 seconds. Check GPS and your data connection.</p>
             <button type="button" id="gps-stop" hidden class="btn-secondary">Stop sharing</button>
             <input type="hidden" name="Latitude" id="lat-input" />
             <input type="hidden" name="Longitude" id="lng-input" />
