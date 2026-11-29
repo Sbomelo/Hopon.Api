@@ -67,7 +67,7 @@ public class PrivacyOpsTests
         clock.Advance(TimeSpan.FromSeconds(3));
         Assert.Equal(LocationOutcome.Recorded, (await Send(.001)).Outcome);
         clock.Advance(TimeSpan.FromSeconds(3));
-        Assert.Equal(LocationOutcome.Rejected, (await Send(-.001)).Outcome);
+        Assert.Equal(LocationOutcome.Implausible, (await Send(-.001)).Outcome);
         Assert.Equal(LocationOutcome.Recorded, (await Send(.002)).Outcome);
     }
 
@@ -78,7 +78,7 @@ public class PrivacyOpsTests
         var throttle = new LocationThrottle(clock);
         var previous = new LocationUpdate { Latitude = 0, Longitude = 0, RecordedAt = clock.GetUtcNow().UtcDateTime.AddSeconds(-5) };
         var persisted = false;
-        Assert.Equal(LocationOutcome.Rejected, (await throttle.RecordAsync(1, 1, 1,
+        Assert.Equal(LocationOutcome.Implausible, (await throttle.RecordAsync(1, 1, 1,
             () => Task.FromResult<LocationUpdate?>(previous), _ => Task.CompletedTask, _ => Task.CompletedTask)).Outcome);
         Assert.Equal(LocationOutcome.Recorded, (await throttle.RecordAsync(1, 0, 0,
             () => Task.FromResult<LocationUpdate?>(previous), _ => { persisted = true; return Task.CompletedTask; }, _ => Task.CompletedTask)).Outcome);
@@ -88,7 +88,7 @@ public class PrivacyOpsTests
     [Theory]
     [InlineData(91, 0)] [InlineData(0, -181)] [InlineData(double.NaN, 0)] [InlineData(0, double.PositiveInfinity)]
     public async Task Invalid_coordinates_are_rejected(double lat, double lng)
-        => Assert.Equal(LocationOutcome.Rejected, (await new LocationThrottle(new FakeTimeProvider()).RecordAsync(1, lat, lng,
+        => Assert.Equal(LocationOutcome.Implausible, (await new LocationThrottle(new FakeTimeProvider()).RecordAsync(1, lat, lng,
             () => throw new Exception("Should not read"), _ => throw new Exception("Should not persist"), _ => throw new Exception("Should not publish"))).Outcome);
 
     [Fact]
@@ -202,7 +202,7 @@ public class PrivacyOpsTests
 
     [Theory]
     [InlineData(249.99, LocationOutcome.Recorded)]
-    [InlineData(250.01, LocationOutcome.Rejected)]
+    [InlineData(250.01, LocationOutcome.Implausible)]
     public async Task Speed_limit_boundary(double speed, LocationOutcome expected)
     {
         var clock = new FakeTimeProvider();

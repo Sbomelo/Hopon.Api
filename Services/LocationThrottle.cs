@@ -19,7 +19,7 @@ public sealed class LocationThrottle(TimeProvider clock) : ILocationThrottle
         bool simulatorJump = false)
     {
         if (!double.IsFinite(latitude) || !double.IsFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180)
-            return new(LocationOutcome.Rejected, "Please provide valid GPS coordinates.");
+            return new(LocationOutcome.Implausible, "Please provide valid GPS coordinates.");
         var gate = _gates[(int)((uint)tripId % (uint)_gates.Length)];
         await gate.WaitAsync();
         try
@@ -42,7 +42,7 @@ public sealed class LocationThrottle(TimeProvider clock) : ILocationThrottle
             {
                 var hours = (now - previous.RecordedAt).TotalHours;
                 if (hours <= 0 || DistanceKm(previous.Latitude, previous.Longitude, latitude, longitude) / hours > 250)
-                    return new(LocationOutcome.Rejected, "GPS jumped too far. Please wait for a more accurate location.");
+                    return new(LocationOutcome.Implausible, "GPS jumped too far. Please wait for a more accurate location.");
             }
             var fix = new LocationUpdate { TripId = tripId, Latitude = latitude, Longitude = longitude, RecordedAt = now };
             var persist = !_lastPersistedUtc.TryGetValue(tripId, out var saved) || now - saved >= TimeSpan.FromSeconds(15);
