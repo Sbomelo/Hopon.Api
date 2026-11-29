@@ -16,6 +16,8 @@ public class AdminConsoleHttpTests
     [InlineData("/Admin/Monitor")]
     [InlineData("/Admin/Monitor?handler=Trips")]
     [InlineData("/Admin/Notifications")]
+    [InlineData("/Admin/Passengers")]
+    [InlineData("/Admin/Passengers/Create")]
     [InlineData("/Admin/Buses")]
     [InlineData("/Admin/Buses/Edit")]
     [InlineData("/Admin/Stops")]
@@ -32,6 +34,39 @@ public class AdminConsoleHttpTests
         await Login(client, "Admin", "admin-test");
         var response = await client.GetAsync(path);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_can_add_a_passenger_and_select_them_to_issue_a_ticket()
+    {
+        using var app = new StaffApplication();
+        using var client = app.NewClient();
+        await Login(client, "Admin", "admin-test");
+        const string create = "/Admin/Passengers/Create";
+        const string details = "/Admin/Trips/Details/101";
+        const string name = "Field Test Rider";
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<HoponDbContext>();
+        var destination = new Models.TripStop { TripId = 101, SequenceOrder = 2, Stop = new Models.Stop { Name = "Destination" } };
+        db.TripStops.Add(destination);
+        await db.SaveChangesAsync();
+
+        Task<HttpResponseMessage> Add(string phone) => Post(client, create, create,
+            ("Input.FullName", name), ("Input.PhoneNumber", phone));
+        Assert.Contains("valid South African mobile number", await (await Add("invalid")).Content.ReadAsStringAsync());
+        var created = await Add("071 000 0099");
+        Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
+        Assert.Contains(name, await client.GetStringAsync(created.Headers.Location));
+        Assert.Contains("already exists", await (await Add("+27710000099")).Content.ReadAsStringAsync());
+
+        var id = await db.Users.Where(user => user.PhoneNumber == "+27710000099").Select(user => user.Id).SingleAsync();
+        var options = WebUtility.HtmlDecode(await client.GetStringAsync(details));
+        Assert.Contains($"<option value=\"{id}\">{name} (+27710000099)</option>", options);
+        var issued = await Post(client, details + "?handler=IssueTicket", details,
+            ("Input.UserId", id.ToString()), ("Input.DestinationTripStopId", destination.Id.ToString()));
+        Assert.Equal(HttpStatusCode.Redirect, issued.StatusCode);
+        var directory = WebUtility.HtmlDecode(await client.GetStringAsync("/Admin/Passengers"));
+        Assert.Matches(@"Field Test Rider</td><td>\+27710000099</td>\s*<td>Yes</td><td>1</td>", directory);
     }
 
     [Fact]

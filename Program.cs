@@ -77,6 +77,7 @@ builder.Services.AddScoped<ITripDashboardService, TripDashboardService>();
 builder.Services.AddScoped<IAdminTripService, AdminTripService>();
 builder.Services.AddScoped<IAdminConsoleService, AdminConsoleService>();
 builder.Services.AddScoped<IAdminTicketService, AdminTicketService>();
+builder.Services.AddScoped<IAdminPassengerService, AdminPassengerService>();
 builder.Services.AddScoped<IAdminTripActionsService, AdminTripActionsService>();
 builder.Services.AddSingleton<TripTrackingSessions>();
 builder.Services.AddScoped<IAdminMasterDataService, AdminMasterDataService>();
