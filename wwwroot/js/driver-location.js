@@ -6,34 +6,48 @@
     const indicator = document.getElementById('gps-indicator');
     const status = document.getElementById('gps-status');
     const button = document.getElementById('gps-btn');
-    let watch = null, timer = null, latest = null, busy = false, controller = null;
+    let watch = null, timer = null, latest = null, controller = null;
     // Devices share every 5–10 seconds; Hopon uses 10 seconds and starts off.
     function stop() {
         if (watch !== null) navigator.geolocation.clearWatch(watch);
         clearInterval(timer);
         controller?.abort();
+        controller = null;
         watch = timer = latest = null;
         toggle.checked = false;
         indicator.hidden = stopButton.hidden = true;
     }
     async function send(position) {
-        if (busy || Date.now() - position.timestamp > 30000) return;
-        busy = true;
-        controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 15000);
+        if (controller || Date.now() - position.timestamp > 30000) return;
+        const request = new AbortController();
+        controller = request;
+        const timeout = setTimeout(() => request.abort(), 15000);
         try {
             const data = new FormData(form);
             data.set('Latitude', position.coords.latitude);
             data.set('Longitude', position.coords.longitude);
             const response = await fetch(form.action, { method: 'POST', body: data,
-                headers: { 'X-Requested-With': 'fetch' }, signal: controller.signal });
-            if (response.redirected) throw new Error('Please sign in again.');
+                headers: { 'X-Requested-With': 'fetch' }, signal: request.signal });
+            if (controller !== request) return;
+            if (response.redirected) { stop(); status.textContent = 'Please sign in again.'; return; }
+            if (response.status >= 500) {
+                status.textContent = 'Hopon could not record this fix. Try again shortly.';
+                return;
+            }
             const result = await response.json();
+            if (controller !== request) return;
             status.textContent = result.message;
-            if (!response.ok && response.status !== 429) stop();
-        } catch (error) {
-            if (error.name !== 'AbortError') { status.textContent = 'Could not share location. Check your connection and sign-in.'; stop(); }
-        } finally { clearTimeout(timeout); busy = false; }
+            if (result.outcome === 'rejected' ||
+                (!response.ok && response.status !== 429 && result.outcome !== 'implausible')) stop();
+        } catch {
+            if (controller === request) {
+                stop();
+                status.textContent = 'Could not share location. Check your data connection.';
+            }
+        } finally {
+            clearTimeout(timeout);
+            if (controller === request) controller = null;
+        }
     }
     function failure(error) { stop(); status.textContent = 'Could not get location: ' + error.message; }
     toggle.addEventListener('change', () => {

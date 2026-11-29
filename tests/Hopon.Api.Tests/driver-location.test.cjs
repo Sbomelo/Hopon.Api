@@ -19,7 +19,7 @@ function setup(response = { ok: true, message: 'Shared' }) {
     setInterval(fn, ms) { assert.equal(ms, 10000); tick = fn; return 1; }, clearInterval() { tick = null; },
     setTimeout() { return 1; }, clearTimeout() {}, AbortController,
     FormData: class { set() {} },
-    fetch: async () => { calls++; return { ok: response.ok, status: response.status ?? 200, json: async () => ({ message: response.message }) }; },
+    fetch: async () => { calls++; return { ok: response.ok, status: response.status ?? 200, json: async () => ({ message: response.message, outcome: response.outcome }) }; },
     window: { addEventListener(_, fn) { pagehide = fn; } }, Date
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../wwwroot/js/driver-location.js'), 'utf8'), context);
@@ -43,12 +43,21 @@ test('stale fixes are not posted', async () => {
   const f = setup(); f.enable(); f.position(31000); await f.tick(); assert.equal(f.calls, 0);
 });
 test('429 shows friendly message and keeps sharing', async () => {
-  const f = setup({ ok: false, status: 429, message: 'Please wait a few seconds.' }); f.enable(); f.position(); await f.tick();
+  const f = setup({ ok: false, status: 429, outcome: 'throttled', message: 'Please wait a few seconds.' }); f.enable(); f.position(); await f.tick();
   assert.equal(f.elements['gps-status'].textContent, 'Please wait a few seconds.'); assert.equal(f.elements['gps-auto'].checked, true);
 });
-test('rejected GPS stops automatic sharing', async () => {
-  const f = setup({ ok: false, status: 400, message: 'GPS jumped too far.' }); f.enable(); f.position(); await f.tick();
-  assert.equal(f.elements['gps-status'].textContent, 'GPS jumped too far.'); assert.equal(f.timer, null);
+test('an implausible GPS fix is skipped and the next fix is sent', async () => {
+  const response = { ok: false, status: 400, outcome: 'implausible', message: 'GPS jumped too far.' };
+  const f = setup(response); f.enable(); f.position(); await f.tick();
+  assert.equal(f.elements['gps-status'].textContent, response.message);
+  assert.equal(f.elements['gps-auto'].checked, true);
+  Object.assign(response, { ok: true, status: 200, outcome: 'recorded', message: 'Shared' });
+  f.position(); await f.tick(); assert.equal(f.calls, 2);
+  assert.equal(f.elements['gps-status'].textContent, 'Shared');
+});
+test('a rejected assignment stops automatic sharing', async () => {
+  const f = setup({ ok: false, status: 404, outcome: 'rejected', message: 'Choose an active trip.' }); f.enable(); f.position(); await f.tick();
+  assert.equal(f.elements['gps-status'].textContent, 'Choose an active trip.'); assert.equal(f.timer, null);
 });
 test('navigation and permission failure clear watch and timer', () => {
   const f = setup(); f.enable(); f.pagehide(); assert.equal(f.clears, 1); assert.equal(f.timer, null);
