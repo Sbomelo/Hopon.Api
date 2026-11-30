@@ -46,15 +46,21 @@ namespace Hopon.Api.Pages.Driver
             var trip = await LoadTrackedTripAsync();
             if (trip is null) return await NoTripResult();
 
-            if (LocationTripId != trip.Id) return BadRequest(new { message = "Your assigned trip changed. Reload Hopon before sharing location." });
+            if (LocationTripId != trip.Id) return BadRequest(new { outcome = "rejected", message = "Your assigned trip changed. Reload Hopon before sharing location." });
             if (!Request.Form.ContainsKey("Latitude") || !Request.Form.ContainsKey("Longitude") ||
                 ModelState[nameof(Latitude)]?.Errors.Count > 0 || ModelState[nameof(Longitude)]?.Errors.Count > 0)
-                return BadRequest(new { message = "Please provide valid GPS coordinates." });
+                return BadRequest(new { outcome = "implausible", message = "Please provide valid GPS coordinates." });
             var result = await _tripService.RecordLocationAsync(trip, Latitude, Longitude);
             var message = result.Error ?? "Location shared with passengers.";
+            var statusCode = result.Outcome switch
+            {
+                LocationOutcome.Recorded => StatusCodes.Status200OK,
+                LocationOutcome.Throttled => StatusCodes.Status429TooManyRequests,
+                _ => StatusCodes.Status400BadRequest
+            };
             if (Request.Headers["X-Requested-With"] == "fetch")
-                return new JsonResult(new { message }) { StatusCode = result.Outcome == LocationOutcome.Recorded ? 200 : result.Outcome == LocationOutcome.Throttled ? 429 : 400 };
-            Response.StatusCode = result.Outcome == LocationOutcome.Recorded ? 200 : result.Outcome == LocationOutcome.Throttled ? 429 : 400;
+                return new JsonResult(new { outcome = result.Outcome.ToString().ToLowerInvariant(), message }) { StatusCode = statusCode };
+            Response.StatusCode = statusCode;
             return await Refresh(result.Outcome == LocationOutcome.Recorded, message);
         }
 
@@ -187,6 +193,8 @@ namespace Hopon.Api.Pages.Driver
 
         private async Task<IActionResult> NoTripResult()
         {
+            if (Request.Headers["X-Requested-With"] == "fetch")
+                return new JsonResult(new { outcome = "rejected", message = "No active trip is assigned to you." });
             Trip = null;
             ActionSuccess = false;
             ActionMessage = "No active trip is assigned to you.";
