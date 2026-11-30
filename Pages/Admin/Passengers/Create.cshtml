@@ -1,0 +1,15 @@
+@page
+@model Hopon.Api.Pages.Admin.Passengers.CreateModel
+@{
+    ViewData["Title"] = "Add passenger";
+}
+<h1>Add passenger</h1>
+<form method="post" class="hopon-form staff-form">
+    <div asp-validation-summary="All" class="text-error" role="alert"></div>
+    <label asp-for="Input.FullName"></label>
+    <input asp-for="Input.FullName" autocomplete="off" maxlength="100" />
+    <label asp-for="Input.PhoneNumber"></label>
+    <input asp-for="Input.PhoneNumber" type="tel" autocomplete="off" maxlength="32" />
+    <button type="submit" class="btn-primary">Add passenger</button>
+</form>
+<p><a asp-page="Index">Back to passengers</a></p>

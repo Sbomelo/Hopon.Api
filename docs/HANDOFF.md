@@ -6,6 +6,13 @@ Companion to `AGENTS.md` (read that first). This file is the **source of truth f
 
 ## A. What is already built (verified in code)
 
+**Driver phone field test and passenger registration (2026-11-29)**
+- [x] A bad GPS fix keeps sharing enabled. Driver fetch responses distinguish recorded, throttled, implausible and rejected fixes with the existing HTTP statuses.
+- [x] Auto-sharing requests a screen wake lock where available, asks for a fresh fix on return, and warns after 60 seconds without a recorded fix. Stop and page exit release the lock.
+- [x] Admin → Passengers lists accounts and ticket counts. Add passenger validates the name and South African mobile number, stores E.164 and rejects duplicates including inactive accounts. The new account appears in the trip ticket selector.
+- [x] Workspace build passed with zero warnings and errors, all 655 xUnit tests and all 10 driver JavaScript tests passed, and EF reported no pending SQL Server model changes. Passenger lint and production build passed. No migration added.
+- [ ] Follow the [phone-in-a-taxi test](FIELD_TEST.md) on the intended private HTTPS host. Physical GPS, display wakefulness and recovery on that handset still need a moving-car check.
+
 **Passenger trips, profile and live detours (2026-11-21)**
 - [x] OTP login and session reload open My trips with Active trips and Past trips. Passengers select Track on map on the active trip they want to follow.
 - [x] The full name opens a profile menu with Emergency contact, Change number and Log out. Login retains its separate Change number action for correcting the number entered for OTP.

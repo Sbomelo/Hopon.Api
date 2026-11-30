@@ -1,0 +1,25 @@
+@page
+@model Hopon.Api.Pages.Admin.Passengers.IndexModel
+@{
+    ViewData["Title"] = "Passengers";
+}
+<h1>Passengers</h1>
+<p><a asp-page="Create" class="btn-secondary">Add passenger</a></p>
+<div class="staff-table">
+    <table class="hopon-table">
+        <thead><tr><th>Full name</th><th>Phone</th><th>Active</th><th>Ticket count</th></tr></thead>
+        <tbody>
+        @foreach (var passenger in Model.Passengers)
+        {
+            <tr>
+                <td>@passenger.FullName</td><td>@passenger.PhoneNumber</td>
+                <td>@(passenger.IsActive ? "Yes" : "No")</td><td>@passenger.TicketCount</td>
+            </tr>
+        }
+        @if (Model.Passengers.Count == 0)
+        {
+            <tr><td colspan="4">No passengers yet.</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
