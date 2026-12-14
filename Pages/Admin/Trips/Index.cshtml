@@ -12,7 +12,7 @@
 <form method="get" class="hopon-form" style="display:flex; gap:1rem; align-items:end; max-width:none;">
     <div style="flex:1;">
         <label>Status</label>
-        <select asp-for="StatusFilter" onchange="this.form.submit()">
+        <select asp-for="StatusFilter" onchange="this.form.requestSubmit()">
             <option value="">All</option>
             @foreach (var status in Enum.GetValues<TripStatus>())
             {
@@ -22,7 +22,7 @@
     </div>
     <div style="flex:1;">
         <label>Route</label>
-        <select asp-for="RouteFilter" onchange="this.form.submit()">
+        <select asp-for="RouteFilter" onchange="this.form.requestSubmit()">
             <option value="">All routes</option>
             @foreach (var route in Model.RouteOptions)
             {

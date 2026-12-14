@@ -1,0 +1,71 @@
+.hopon-login-link,
+.hopon-login-theme {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: .55rem .9rem;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-surface-alt);
+    color: var(--color-text);
+    font: 600 .9rem var(--font-base);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.hopon-login-link:hover,
+.hopon-login-theme:hover {
+    border-color: var(--color-interactive);
+}
+
+.hopon-loading {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+}
+
+.hopon-spinner {
+    display: inline-block;
+    width: 1.1em;
+    height: 1.1em;
+    border: .15em solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    flex: none;
+    animation: hopon-spin .7s linear infinite;
+}
+
+.hopon-navigation-status {
+    position: fixed;
+    z-index: 100;
+    top: 1rem;
+    left: 50%;
+    translate: -50% 0;
+    width: max-content;
+    max-width: calc(100% - 2rem);
+    padding: .55rem .85rem;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: 0 4px 18px var(--shadow-color);
+}
+
+.hopon-navigation-status[hidden] { display: none; }
+.hopon-navigation-status .hopon-spinner,
+.hopon-loading .hopon-spinner { color: var(--color-interactive); }
+.hopon-navigation-status[data-error] {
+    top: auto;
+    bottom: 1rem;
+    color: var(--color-danger);
+}
+
+.hopon-page-enter { animation: hopon-enter .17s ease-out both; }
+
+@keyframes hopon-spin { to { rotate: 1turn; } }
+@keyframes hopon-enter { from { opacity: .72; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .hopon-page-enter, .hopon-spinner { animation: none; }
+}

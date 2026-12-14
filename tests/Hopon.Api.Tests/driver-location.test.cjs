@@ -9,9 +9,12 @@ function setup(response = { ok: true, outcome: 'recorded', message: 'Shared' }, 
     action: '/Driver/Trip?handler=PostLocation', checked: false, hidden: true, handlers: {},
     addEventListener(name, fn) { this.handlers[name] = fn; }
   }]));
-  let tick, onPosition, onError, pagehide, clears = 0, calls = 0, watches = 0;
+  let tick, onPosition, onError, clears = 0, calls = 0, watches = 0;
   let now = Date.now(), freshPosition;
   const events = {};
+  const windowEvents = {};
+  const stored = new Map();
+  elements['gps-form'].dataset = { trip: '23' };
   const document = {
     getElementById: id => elements[id], visibilityState: 'visible',
     addEventListener(name, fn) { events[name] = fn; }
@@ -27,7 +30,9 @@ function setup(response = { ok: true, outcome: 'recorded', message: 'Shared' }, 
     setTimeout() { return 1; }, clearTimeout() {}, AbortController,
     FormData: class { set() {} },
     fetch: async () => { calls++; if (response.error) throw response.error; return { redirected: response.redirected, ok: response.ok, status: response.status ?? 200, json: async () => ({ message: response.message, outcome: response.outcome }) }; },
-    window: { addEventListener(_, fn) { pagehide = fn; } }, Date: { now: () => now }
+    window: { addEventListener(name, fn) { windowEvents[name] = fn; } }, Date: { now: () => now },
+    sessionStorage: { getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value),
+      removeItem: key => stored.delete(key) }
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../wwwroot/js/driver-location.js'), 'utf8'), context);
   return {
@@ -37,7 +42,11 @@ function setup(response = { ok: true, outcome: 'recorded', message: 'Shared' }, 
     time(ms) { now += ms; },
     visibility(state) { document.visibilityState = state; events.visibilitychange(); },
     fresh(age = 0) { freshPosition({ timestamp: now - age, coords: { latitude: -29, longitude: 31 } }); },
-    stop() { elements['gps-stop'].handlers.click(); }, pagehide() { pagehide(); }, failure() { onError({ message: 'Denied' }); },
+    stop() { elements['gps-stop'].handlers.click(); }, pagehide() { windowEvents.pagehide(); }, failure() { onError({ message: 'Denied' }); },
+    leave(method, trip) {
+      windowEvents['hopon:page-leave']({ detail: { method, nextPage: { querySelector: () => ({ dataset: { trip } }) } } });
+    },
+    get resumeTrip() { return stored.get('hopon-sharing-postback'); },
     get calls() { return calls; }, get clears() { return clears; }, get watches() { return watches; }, get timer() { return tick; }
   };
 }
@@ -72,6 +81,17 @@ test('a rejected assignment stops automatic sharing', async () => {
 test('navigation and permission failure clear watch and timer', () => {
   const f = setup(); f.enable(); f.pagehide(); assert.equal(f.clears, 1); assert.equal(f.timer, null);
   f.enable(); f.failure(); assert.equal(f.clears, 2); assert.equal(f.timer, null); assert.match(f.elements['gps-status'].textContent, /Denied/);
+});
+
+test('in-place navigation clears GPS and only a same-trip POST carries sharing consent', () => {
+  for (const [method, trip, resumeTrip] of [['GET', '23', undefined], ['POST', '24', undefined], ['POST', '23', '23']]) {
+    const f = setup();
+    f.enable();
+    f.leave(method, trip);
+    assert.equal(f.timer, null);
+    assert.equal(f.clears, 1);
+    assert.equal(f.resumeTrip, resumeTrip);
+  }
 });
 
 const flush = () => new Promise(resolve => setImmediate(resolve));

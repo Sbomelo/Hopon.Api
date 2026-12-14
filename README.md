@@ -93,6 +93,8 @@ npm run dev
 
 Open the passenger view and request a code for **+27600000001**. Enter the six digits displayed on the login screen and choose **Verify code**. Passenger 1 has a sample emergency contact. **+27600000002** boards at Pietermaritzburg. All three demo tickets have seats to Johannesburg Park Station. [Passenger view](http://localhost:5173)
 
+Use [Hopon on port 5173](http://localhost:5173/) for in-place navigation between passenger and staff login during local development. The Vite proxy serves both areas on that origin. For a shared production URL, include the contents of the passenger build's `dist` in the published `wwwroot`. A backend hosted on its own origin can point the Passenger login link at the passenger host with `Passenger__LoginUrl`.
+
 Open the simulator in a second window, sign in as Admin and select the demo trip. **Auto-drive** moves about 92 metres every three seconds. **Move bus +10 km** fast-forwards along the N3. **Jump to next stop** sends a fix and records arrival. **Depart stop** and **Complete trip** finish the journey. Each accepted fix reaches the passenger map via SignalR. [Admin simulator](http://localhost:5101/Admin/Simulator)
 
 For another pitch, stop the server and run `dotnet run -- --reset-demo`, then `dotnet run`. This restarts the schedule relative to now. Ordinary seeding preserves progress. Reset recognises trips by the demo route, coach and reserved ticket references. When a finished trip has other passenger records, reset keeps the trip and its shared history and replaces the seeded passenger records. Finish any active demo trip with other passenger records before resetting. To seed on Development startup, set `Demo:SeedOnStartup` to `true`.

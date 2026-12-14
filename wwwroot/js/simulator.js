@@ -6,6 +6,7 @@
     let timer;
     let busy = false;
     let closed = false;
+    const page = new AbortController();
 
     function schedule() {
         clearTimeout(timer);
@@ -22,9 +23,14 @@
         const data = new FormData(form);
         data.set('command', command);
         form.setAttribute('inert', '');
+        panel.setAttribute('aria-busy', 'true');
+        const spinner = document.createElement('span');
+        spinner.className = 'hopon-spinner';
+        spinner.setAttribute('aria-hidden', 'true');
+        message.replaceChildren(spinner, ' Updating simulator…');
         try {
             const response = await fetch(form.action, {
-                method: 'POST', body: data, headers: { 'X-Simulator-Panel': '1' }
+                method: 'POST', body: data, headers: { 'X-Simulator-Panel': '1' }, signal: page.signal
             });
             if (!response.ok || response.redirected) throw new Error('Refresh the simulator to reconnect.');
             const html = await response.text();
@@ -35,10 +41,12 @@
             if (panel.querySelector('[role="alert"]')) auto.checked = false;
             message.textContent = '';
         } catch (err) {
+            if (closed) return;
             auto.checked = false;
             message.textContent = err.message;
         } finally {
             form.removeAttribute('inert');
+            panel.removeAttribute('aria-busy');
             busy = false;
             schedule();
         }
@@ -55,7 +63,12 @@
             schedule();
         }
     });
-    window.addEventListener('pagehide', () => { closed = true; auto.checked = false; clearTimeout(timer); });
-    window.addEventListener('pageshow', () => { closed = false; schedule(); });
+    function stop() { closed = true; auto.checked = false; clearTimeout(timer); }
+    window.addEventListener('pagehide', stop, { signal: page.signal });
+    window.addEventListener('pageshow', () => { closed = false; schedule(); }, { signal: page.signal });
+    window.addEventListener('hopon:page-leave', () => {
+        stop();
+        page.abort();
+    }, { once: true });
     schedule();
 })();

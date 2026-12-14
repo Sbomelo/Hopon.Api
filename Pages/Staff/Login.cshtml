@@ -1,7 +1,14 @@
 @page
 @model Hopon.Api.Pages.Staff.LoginModel
+@inject IConfiguration Configuration
+@inject IWebHostEnvironment Environment
 @{
     ViewData["Title"] = "Staff login";
+    var passengerUrl = Url.Content("~/");
+    if (!(Environment.IsDevelopment() && Request.Headers["X-Hopon-Passenger-Proxy"] == "1"))
+    {
+        passengerUrl = Configuration["Passenger:LoginUrl"] ?? passengerUrl;
+    }
 }
 <h1>Staff login</h1>
 <form method="post" class="hopon-form staff-form">
@@ -16,4 +23,5 @@
     <label asp-for="Input.Password">Password</label>
     <input asp-for="Input.Password" autocomplete="current-password" />
     <button type="submit" class="btn-primary">Log in</button>
+    <a class="hopon-login-link" href="@passengerUrl">Passenger login</a>
 </form>

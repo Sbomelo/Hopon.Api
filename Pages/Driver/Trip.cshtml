@@ -76,7 +76,7 @@ else
     @* ─── GPS button ─── *@
     @if (t.Status is "InProgress" or "Delayed")
     {
-        <form method="post" asp-page-handler="PostLocation" id="gps-form" style="margin-bottom: 1rem;">
+        <form method="post" asp-page-handler="PostLocation" id="gps-form" data-trip="@t.TripId" style="margin-bottom: 1rem;">
             <input type="hidden" name="LocationTripId" value="@t.TripId" />
             <label><input type="checkbox" id="gps-auto" /> Share automatically every 10 seconds</label>
             <p id="gps-indicator" hidden>Auto-sharing location</p>
@@ -242,5 +242,5 @@ else
 }
 
 @section Scripts {
-    <script src="~/js/driver-location.js" asp-append-version="true"></script>
+    <script src="~/js/driver-location.js" asp-append-version="true" data-hopon-script></script>
 }

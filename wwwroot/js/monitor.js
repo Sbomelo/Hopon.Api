@@ -4,6 +4,7 @@
     const status = document.getElementById('monitor-status');
     let stopped = false;
     let timer;
+    const page = new AbortController();
 
     function cell(row, value) {
         const td = document.createElement('td');
@@ -16,7 +17,7 @@
         try {
             const response = await fetch(table.dataset.url, {
                 credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
-                signal: AbortSignal.timeout(10000)
+                signal: AbortSignal.any([page.signal, AbortSignal.timeout(10000)])
             });
             if (response.redirected || response.status === 401 || response.status === 403) {
                 stopped = true;
@@ -58,6 +59,7 @@
             status.textContent = `Updated ${new Date().toLocaleTimeString('en-ZA', { timeZone: 'Africa/Johannesburg' })} SAST.`;
             status.className = '';
         } catch (error) {
+            if (page.signal.aborted) return;
             status.textContent = error.message || 'Update failed; retrying in 15 seconds.';
             status.className = 'text-error';
         } finally {
@@ -65,5 +67,10 @@
         }
     }
     timer = setTimeout(refresh, 15000);
-    window.addEventListener('pagehide', () => { stopped = true; clearTimeout(timer); });
+    function stop() { stopped = true; clearTimeout(timer); }
+    window.addEventListener('pagehide', stop, { signal: page.signal });
+    window.addEventListener('hopon:page-leave', () => {
+        stop();
+        page.abort();
+    }, { once: true });
 })();

@@ -9,6 +9,7 @@
     const awakeNote = document.getElementById('gps-awake-note');
     const staleWarning = document.getElementById('gps-stale');
     const options = { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 };
+    const page = new AbortController();
     let watch = null, timer = null, controller = null, session = null;
     let wakeLock = null, wakeRequest = 0;
 
@@ -48,7 +49,7 @@
         indicator.hidden = stopButton.hidden = awakeNote.hidden = staleWarning.hidden = true;
     }
     async function send(position) {
-        if (controller || Date.now() - position.timestamp > 30000) return;
+        if (page.signal.aborted || controller || Date.now() - position.timestamp > 30000) return;
         const request = new AbortController();
         controller = request;
         const timeout = setTimeout(() => request.abort(), 15000);
@@ -146,11 +147,32 @@
         session.freshFrom = Date.now();
         session.latest = null;
         session.requestFix();
-    });
+    }, { signal: page.signal });
+    // Carry explicit consent across a driver's delay/stop form POST for this trip only.
+    const resumeKey = 'hopon-sharing-postback';
+    function rememberSharing() {
+        try { sessionStorage.setItem(resumeKey, form.dataset.trip); } catch { /* Sharing can be restarted manually. */ }
+    }
+
+    try {
+        if (sessionStorage.getItem(resumeKey) === form.dataset.trip) {
+            toggle.checked = true;
+            startSharing();
+        }
+        sessionStorage.removeItem(resumeKey);
+    } catch { /* Storage can be disabled on a phone. */ }
     stopButton.addEventListener('click', () => { stop(); status.textContent = 'Location sharing stopped.'; });
     button.addEventListener('click', () => {
         if (!navigator.geolocation) { failure({ message: 'Geolocation is unavailable.' }); return; }
         navigator.geolocation.getCurrentPosition(send, failure, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
     });
-    window.addEventListener('pagehide', stop);
+    window.addEventListener('hopon:page-leave', event => {
+        const nextForm = event.detail.nextPage.querySelector('#gps-form');
+        if (event.detail.method === 'POST' && toggle.checked && nextForm?.dataset.trip === form.dataset.trip) {
+            rememberSharing();
+        }
+        stop();
+        page.abort();
+    }, { once: true });
+    window.addEventListener('pagehide', stop, { signal: page.signal });
 })();
