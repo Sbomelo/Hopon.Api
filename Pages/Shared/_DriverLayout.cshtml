@@ -9,9 +9,11 @@
     <title>@ViewData["Title"] - Hopon Driver</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Sans:wght@400;500;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="~/css/site.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <partial name="/Pages/Shared/_NavigationAssets.cshtml" />
 </head>
 <body>
+    <div data-hopon-page="staff">
     <header class="hopon-header">
         <div class="hopon-brand">Hopon <span>Driver</span></div>
         <partial name="/Pages/Shared/_StaffAccount.cshtml" />
@@ -20,7 +22,7 @@
     <main class="hopon-main" style="padding: 1rem; max-width: 540px;">
         @RenderBody()
     </main>
-    <script src="~/js/theme.js"></script>
+    </div>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

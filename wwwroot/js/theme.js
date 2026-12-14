@@ -1,21 +1,25 @@
-﻿(function () {
-    var toggle = document.getElementById('theme-toggle');
-    if (!toggle) return;
+(() => {
+    const html = document.documentElement;
 
-    function updateLabel(theme) {
-        toggle.textContent = theme === 'dark' ? '☀️ Light mode' : '🌙 Arrivo mode';
+    function updateLabel() {
+        const toggle = document.getElementById('theme-toggle');
+        if (toggle) toggle.textContent = html.dataset.theme === 'dark' ? '☀ Light mode' : '☾ Dark mode';
     }
 
-    var initial = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-    updateLabel(initial);
-
-    toggle.addEventListener('click', function () {
-        var html = document.documentElement;
-        var current = html.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-        var next = current === 'dark' ? 'light' : 'dark';
-
-        html.setAttribute('data-theme', next);
-        document.cookie = 'hopon-theme=' + next + ';path=/;max-age=' + (60 * 60 * 24 * 365);
-        updateLabel(next);
+    try {
+        const saved = localStorage.getItem('hopon-theme');
+        const cookie = document.cookie.split('; ').find(value => value.startsWith('hopon-theme='))?.split('=')[1];
+        const preferred = cookie === 'light' || cookie === 'dark' ? cookie : saved;
+        if (preferred === 'light' || preferred === 'dark') html.dataset.theme = preferred;
+    } catch { /* The server-rendered cookie preference still applies. */ }
+    updateLabel();
+    window.addEventListener('hopon:page-ready', updateLabel);
+    document.addEventListener('click', event => {
+        if (!event.target.closest('#theme-toggle')) return;
+        const next = html.dataset.theme === 'dark' ? 'light' : 'dark';
+        html.dataset.theme = next;
+        document.cookie = `hopon-theme=${next};path=/;max-age=31536000;SameSite=Lax`;
+        try { localStorage.setItem('hopon-theme', next); } catch { /* The cookie still applies. */ }
+        updateLabel();
     });
 })();
