@@ -1,22 +1,43 @@
+:root {
+    --hopon-fade-time: 500ms;
+    --hopon-fade-ease: cubic-bezier(.35, 0, .25, 1);
+    background: var(--color-bg);
+}
+
 .hopon-login-link,
 .hopon-login-theme {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: .4rem;
     min-height: 44px;
-    padding: .55rem .9rem;
+    padding: .55rem .85rem;
     border: 1px solid var(--color-border);
-    border-radius: 8px;
+    border-color: color-mix(in srgb, var(--color-interactive) 35%, var(--color-border));
+    border-radius: 10px;
     background: var(--color-surface-alt);
+    background: color-mix(in srgb, var(--color-interactive) 9%, var(--color-surface-alt));
     color: var(--color-text);
     font: 600 .9rem var(--font-base);
+    text-align: center;
     text-decoration: none;
     cursor: pointer;
+    transition: background .2s ease, border-color .2s ease;
 }
 
 .hopon-login-link:hover,
 .hopon-login-theme:hover {
     border-color: var(--color-interactive);
+    background: var(--color-surface-alt);
+    background: color-mix(in srgb, var(--color-interactive) 16%, var(--color-surface-alt));
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+.hopon-login-link:focus-visible,
+.hopon-login-theme:focus-visible {
+    outline: 2px solid var(--color-interactive);
+    outline-offset: 3px;
 }
 
 .hopon-loading {
@@ -53,7 +74,6 @@
 }
 
 .hopon-navigation-status[hidden] { display: none; }
-.hopon-navigation-status .hopon-spinner,
 .hopon-loading .hopon-spinner { color: var(--color-interactive); }
 .hopon-navigation-status[data-error] {
     top: auto;
@@ -61,11 +81,30 @@
     color: var(--color-danger);
 }
 
-.hopon-page-enter { animation: hopon-enter .17s ease-out both; }
+.hopon-page-enter { animation: hopon-fade-in var(--hopon-fade-time) var(--hopon-fade-ease); }
+
+:root:active-view-transition .hopon-page-enter { animation: none; }
+
+::view-transition { pointer-events: none; }
+
+::view-transition-group(root) { background: var(--color-bg); }
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation-duration: var(--hopon-fade-time);
+    animation-timing-function: var(--hopon-fade-ease);
+    animation-fill-mode: both;
+}
+
+::view-transition-old(root) { animation-name: hopon-fade-out; }
+::view-transition-new(root) { animation-name: hopon-fade-in; }
 
 @keyframes hopon-spin { to { rotate: 1turn; } }
-@keyframes hopon-enter { from { opacity: .72; } to { opacity: 1; } }
+@keyframes hopon-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hopon-fade-out { from { opacity: 1; } to { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
     .hopon-page-enter, .hopon-spinner { animation: none; }
+    ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }

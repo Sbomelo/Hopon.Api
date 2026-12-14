@@ -22,7 +22,7 @@
     function styles(page, baseUrl) {
         return [...page.querySelectorAll('link[rel="stylesheet"]')]
             .map(link => new URL(link.getAttribute('href'), baseUrl))
-            .filter(url => url.origin === location.origin && url.pathname !== '/css/navigation.css')
+            .filter(url => url.origin === location.origin)
             .map(url => url.href);
     }
 
@@ -47,18 +47,29 @@
         // Vite rewrites the passenger entry script when it builds index.html.
         const selector = currentPage.dataset.hoponPage === 'passenger'
             ? 'script[type="module"][src]:not([src="/@vite/client"])'
-            : 'script[data-hopon-script][src]';
+            : 'script[data-hopon-theme][src], script[data-hopon-script][src]';
         for (const source of page.querySelectorAll(selector)) {
+            const isTheme = source.hasAttribute('data-hopon-theme');
+            if (isTheme && document.querySelector('script[data-hopon-theme]')) continue;
             const url = new URL(source.getAttribute('src'), baseUrl);
             if (url.origin !== location.origin) continue;
             const script = document.createElement('script');
             script.src = url.href;
             script.type = source.type;
+            if (isTheme) script.dataset.hoponTheme = '';
             await new Promise((resolve, reject) => {
                 script.onload = resolve;
-                script.onerror = reject;
+                script.onerror = () => { script.remove(); reject(new Error('Scripts failed to load.')); };
                 document.body.append(script);
-            }).finally(() => script.remove());
+            }).finally(() => { if (!isTheme) script.remove(); });
+        }
+    }
+
+    async function swapPage(updatePage) {
+        if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            await document.startViewTransition(updatePage).updateCallbackDone;
+        } else {
+            updatePage();
         }
     }
 
@@ -90,6 +101,10 @@
             }
             const page = new DOMParser().parseFromString(await response.text(), 'text/html');
             const nextPage = page.querySelector(pageSelector);
+            if (!nextPage && response.ok && method === 'GET' && finalUrl.pathname.toLowerCase() === '/staff/login') {
+                location.assign(finalUrl.href);
+                return;
+            }
             if (!nextPage) throw new Error('Page unavailable.');
             const newStyles = styles(page, finalUrl);
             await prepareStyles(newStyles);
@@ -97,31 +112,36 @@
 
             const nextUrl = method === 'POST' && !response.redirected ? displayedUrl : finalUrl.href;
             const samePage = nextUrl === displayedUrl;
-            if (fromHistory) history.replaceState({ scrollY }, '', nextUrl);
-            else if (!samePage) {
-                history.replaceState({ scrollY }, '', displayedUrl);
-                history.pushState(null, '', nextUrl);
-            }
-            displayedUrl = nextUrl;
+            await swapPage(() => {
+                if (pending !== request || backAfterPost) return;
 
-            window.dispatchEvent(new CustomEvent('hopon:page-leave', { detail: { method, nextPage } }));
-            for (const link of document.querySelectorAll('link[rel="stylesheet"]')) {
-                if (pageStyles.has(link.href) || newStyles.includes(link.href)) {
-                    link.media = newStyles.includes(link.href) ? 'all' : 'not all';
+                if (fromHistory) history.replaceState({ scrollY }, '', nextUrl);
+                else if (!samePage) {
+                    history.replaceState({ scrollY }, '', displayedUrl);
+                    history.pushState(null, '', nextUrl);
                 }
-            }
-            for (const href of newStyles) pageStyles.add(href);
-            document.title = page.title;
-            nextPage.classList.add('hopon-page-enter');
-            nextPage.setAttribute('aria-busy', 'true');
-            nextPage.inert = true;
-            currentPage.replaceWith(nextPage);
-            currentPage = nextPage;
-            window.dispatchEvent(new Event('hopon:page-ready'));
+                displayedUrl = nextUrl;
+
+                window.dispatchEvent(new CustomEvent('hopon:page-leave', { detail: { method, nextPage } }));
+                for (const link of document.querySelectorAll('link[rel="stylesheet"]')) {
+                    if (pageStyles.has(link.href) || newStyles.includes(link.href)) {
+                        link.media = newStyles.includes(link.href) ? 'all' : 'not all';
+                    }
+                }
+                for (const href of newStyles) pageStyles.add(href);
+                document.title = page.title;
+                nextPage.classList.add('hopon-page-enter');
+                nextPage.setAttribute('aria-busy', 'true');
+                nextPage.inert = true;
+                currentPage.replaceWith(nextPage);
+                currentPage = nextPage;
+                window.scrollTo(0, fromHistory || samePage ? scrollY : 0);
+            });
+            if (pending !== request || currentPage !== nextPage) return;
             await startPageScripts(page, finalUrl);
             if (pending !== request) return;
             currentPage.inert = false;
-            window.scrollTo(0, fromHistory || samePage ? scrollY : 0);
+            window.dispatchEvent(new Event('hopon:page-ready'));
             const heading = currentPage.querySelector('h1, main');
             if (heading && !currentPage.contains(document.activeElement)) {
                 heading.tabIndex = -1;
