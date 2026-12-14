@@ -225,6 +225,7 @@ table.hopon-table {
 .staff-account { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .staff-form { max-width: 480px; }
 .staff-form .btn-primary { margin-top: 1rem; }
+.staff-login-switch { margin-top: .85rem; }
 .staff-table { overflow-x: auto; }
 
 .hopon-nav { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; }

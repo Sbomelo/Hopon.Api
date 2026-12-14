@@ -9,6 +9,7 @@ Companion to `AGENTS.md` (read that first). This file is the **source of truth f
 **Login links and in-place navigation (2026-12-14)**
 - [x] Passenger and staff login link to each other. Passenger login exposes the light and dark toggle, and the preference carries through both areas on the shared origin.
 - [x] Staff links and forms render in place with browser history. The selected theme styles loading indicators, and the indicators respect reduced motion. In-place driver form submissions carry GPS sharing consent only for the same trip.
+- [x] Staff pages use a half-second crossfade where supported and a fade-in elsewhere. The Passenger login link sits below the staff form, and Razor versions the navigation assets for updates.
 
 **Driver phone field test and passenger registration (2026-11-29)**
 - [x] A bad GPS fix keeps sharing enabled. Driver fetch responses distinguish recorded, throttled, implausible and rejected fixes with the existing HTTP statuses.
