@@ -27,3 +27,14 @@ For local acceptance, start the API at `http://localhost:5101` and the passenger
 - A wrong OTP must display its error without resetting the login form. Other errors such as an unavailable trip (404) must not sign out the passenger.
 
 The isolated SQLite integration tests create active trips and test OTP → map data → a real SignalR WebSocket `JoinTrip`, including rejection of an unticketed trip. They also cover colliding identity IDs, old tokens, invalid signatures and the expiry tolerance without changing local demo records.
+
+
+## Repository hygiene and existing databases
+
+Legacy seeded person names and phone numbers have been replaced with placeholders in the sanitized history and corresponding EF migration snapshots. Legacy passenger numbers intentionally do not satisfy the South African mobile-number validator. The legacy driver's BCrypt hash was replaced with a hash of a randomly generated password that was discarded; use the Admin reset-password workflow to set a new password for local testing. The demo seeder still creates separate test passenger accounts, and should only run with simulated SMS. Never send live SMS to fixture numbers.
+
+This change affects fresh databases. Editing historical migrations does not modify an already-migrated database. Review any existing development, demo, and production database separately: back it up securely, distinguish real records from legacy fixtures, and sanitize or remove only confirmed fixture data while preserving business records and relationships. Reset the affected driver password if appropriate. Do not drop databases to perform cleanup.
+
+If any historic JWT signing key is still in use, rotate it using a fresh cryptographically random value through user-secrets or environment variables, then restart affected deployments. Previously issued JWTs will become invalid. Do not commit the new value. Treat any earlier public credential as potentially exposed.
+
+Publishing rewritten history changes commit IDs. Coordinate with collaborators, preserve unsaved changes separately, and re-clone rather than merge old history. GitHub may retain cached commits and pull-request refs until Support handles eligible sensitive-data removal. See GitHub's official repository sensitive-data removal guide.

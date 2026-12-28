@@ -82,6 +82,8 @@ dotnet run -- --seed-demo
 dotnet run
 ```
 
+The seeded driver is retained for the simulator, but its legacy password is deliberately unusable. If you need to sign in as that driver, reset the password in the Admin driver management UI first. Use the separate demo accounts below; do not send real SMS to either legacy or demo fixture numbers.
+
 Seeding exits after creating the live trip and yesterday’s trip. On first server startup, Development prints the generated staff login once. Use that login for the simulator. You can also supply your own initial `Admin:Username` and `Admin:Password` through user-secrets before first startup. The Development defaults show the OTP on screen and use Logging SMS.
 
 In a second terminal in the passenger repository, run:

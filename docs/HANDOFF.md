@@ -41,7 +41,7 @@ Task 0 audit: **2026-11-16**, covering both repositories (`backend` = Hopon.Api;
 - [x] Seed or reset a live N3 trip and yesterday’s completed trip using three fake passenger accounts, a 60-seat coach, the existing driver and UTC schedules. Reset is transactional and protects unrelated trips, tickets and logs.
 - [x] Admin Simulator and the passenger map share a 230-point OSRM route. The simulator supports manual moves, arrival/departure, status changes and three-second auto-drive through the driver lifecycle service. The passenger map shows the recent GPS trail.
 - [x] Clean build, 449 backend tests, five driver JavaScript tests, seven passenger tests, lint and production build passed. Verified empty SQL Server migration, two seed runs and reset. Headless Edge covered OTP → live map, manual move, auto-drive on/off, live delay/resume, arrival/departure, completion, notifications and past-trip history.
-- [x] Both READMEs link to the demo run instructions and 60-second walkthrough. No migration added. Before public release, sanitise the historical seed phone numbers and driver password hash (section B.18).
+- [x] Both READMEs link to the demo run instructions and 60-second walkthrough. No migration added. See the repository hygiene section in docs/SECURITY.md before public release.
 - [x] Reset can replay a completed demo trip that also carried other passengers. It removes the seeded passengers' old records and keeps the shared trip history and other passenger records. The active shared-trip guard still applies.
 
 **Task 11 — Location throttling, audit and retention (2026-11-18)**
@@ -211,7 +211,7 @@ Only Users and Drivers have `HasData` / migration inserts. Stops, BusRoutes, Bus
 
 **Secret scan**
 
-No current committed JWT signing key, password-bearing connection string or Twilio credential was found. Historical `appsettings.json` in backend commit `[redacted-historical-commit]` contains `Jwt:Key` and a Windows-auth connection string (no SQL password); it was removed later, but remains in history. **Owner must rotate any deployment/local key derived from that committed key.** No history was rewritten. Seeded phone numbers and the demo driver password hash remain in DbContext/migrations (section B.18); reset the demo password if reused and sanitise before public release. Task 3b completed configuration/startup hardening; credential rotation remains owner action.
+No current committed JWT signing key, password-bearing connection string or Twilio credential was found. Historical `appsettings.json` in backend commit `[redacted-historical-commit]` contains `Jwt:Key` and a Windows-auth connection string (no SQL password); it was removed later, but remains in history. **Owner must rotate any deployment/local key derived from that committed key.** No history was rewritten. Legacy fixture values have been replaced in the sanitized source/history. Existing databases and credential rotation require separate review; see docs/SECURITY.md. Task 3b completed configuration/startup hardening; credential rotation remains owner action.
 
 ---
 
@@ -237,7 +237,7 @@ Fix these as part of the tasks below (each is referenced there).
 
 16. Resolved for new data in Task 4b: admin SAST input converts to UTC, EF DateTimes read as UTC (API `Z`), and staff/passenger displays use SAST. Existing SAST schedule values are not automatically shifted; `docs/sql/shift-scheduled-times-to-utc.sql` is a manual, one-off correction only for verified SAST-only schedule databases.
 17. Resolved in Task 4: `AdminTripService.CreateTripAsync` atomically saves TripStops generated from the route's stops. Legacy trips without stops are not backfilled.
-18. **Personal data in the repo.** Real-looking phone numbers (the owner's and family's) are committed in `DbContext` seed data and migrations, and the demo driver's password hash is committed. Fine for a private repo; must be sanitised before the repo is made public.
+18. **Repository hygiene.** Legacy fixture values have been sanitized in this prepared copy. Publication, GitHub cache cleanup and checking existing databases remain separate steps; see docs/SECURITY.md.
 
 ---
 

@@ -3,8 +3,13 @@
 ##
 ## Get latest from `dotnet new gitignore`
 
-# dotenv files
+# dotenv and local secret overrides
 .env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.Local.json
+*.secrets.json
 
 # User-specific files
 *.rsuser

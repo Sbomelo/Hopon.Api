@@ -102,7 +102,7 @@ npm run lint
 npm run build
 ```
 
-Swagger is available in Development. Demo passengers are seeded in migrations: `+27000000001`, `+27000000002`, `+27000000003`. Demo driver: username `driver1` (id 2).
+Swagger is available in Development. Use the synthetic demo accounts created by `dotnet run -- --seed-demo` (see README). Legacy migration passenger rows use intentionally non-routable numbers and are not usable for OTP login. The seeded driver `driver1` (id 2) requires an admin password reset before driver login on a freshly migrated database. Never send real SMS to demo numbers.
 
 ## 9. Privacy (POPIA) rules that apply to all work
 
