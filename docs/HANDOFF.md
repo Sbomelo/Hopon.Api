@@ -7,8 +7,8 @@ Companion to `AGENTS.md` (read that first). This file is the **source of truth f
 ## A. What is already built (verified in code)
 
 **Trip SMS alerts**
-- [x] Default SMS covers cancellations, staff-reported delays of at least 30 minutes, one upcoming-stop reminder and the saved emergency contact on arrival. Scheduled trips count only the part of a hold that extends beyond departure. A new qualifying hold can trigger another text after the trip resumes.
-- [x] The upcoming-stop SMS can catch up when the first estimate arrives inside five minutes. Regular reminders and the passenger arrival alert appear in Hopon.
+- [x] Default SMS covers cancellations, staff-reported delays of at least 30 minutes, one upcoming-stop reminder, and arrival texts to the passenger and their saved emergency contact. Scheduled trips count only the part of a hold that extends beyond departure. A new qualifying hold can trigger another text after the trip resumes.
+- [x] The upcoming-stop SMS can catch up when the first estimate arrives inside five minutes. Regular reminders and the passenger arrival alert appear in Hopon. Completing a trip can send both arrival texts for final-stop tickets when staff did not record an arrival. A stop marked Skipped never sends an arrival text.
 - [ ] Confirm real delivery with a consenting handset. Boarding-point changes and skipped-stop alerts require dedicated staff actions.
 
 **Login links and in-place navigation (2026-12-14)**

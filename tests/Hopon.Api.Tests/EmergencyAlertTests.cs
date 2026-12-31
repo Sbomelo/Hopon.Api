@@ -20,17 +20,16 @@ namespace Hopon.Api.Tests;
 public class EmergencyAlertTests
 {
     [Fact]
-    public async Task Arrival_toggle_then_completion_sends_once_to_contact_and_logs_for_passenger()
+    public async Task Arrival_toggle_then_completion_texts_both_recipients_once()
     {
-        await using var fixture = await Fixture.CreateAsync();
+        await using var fixture = await Fixture.CreateAsync(allowPassengerArrival: true);
         Assert.True((await fixture.Driver.MarkStopArrivedAsync(fixture.Trip, fixture.Last.Id)).Success);
         fixture.Last.Status = TripStopStatus.Pending;
         await fixture.Db.SaveChangesAsync();
         Assert.True((await fixture.Driver.MarkStopArrivedAsync(fixture.Trip, fixture.Last.Id)).Success);
         Assert.True((await fixture.Driver.CompletedAsync(fixture.Trip)).Success);
 
-        Assert.Equal(("+27820000001", "Hopon: Thandi has arrived safely at Johannesburg Park Station."),
-            Assert.Single(fixture.Sender.Messages));
+        await AssertBothArrivalTextsAsync(fixture);
         var log = Assert.Single(await fixture.EmergencyLogs());
         Assert.Equal(1, log.UserId);
         Assert.Equal(fixture.Trip.Id, log.TripId);
@@ -44,9 +43,9 @@ public class EmergencyAlertTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Missing_contact_or_voided_ticket_never_sends(bool voided)
+    public async Task Active_passenger_can_get_arrival_sms_without_a_saved_contact(bool voided)
     {
-        await using var fixture = await Fixture.CreateAsync(contact: voided);
+        await using var fixture = await Fixture.CreateAsync(contact: voided, allowPassengerArrival: true);
         if (voided)
         {
             (await fixture.Db.Tickets.SingleAsync()).IsActive = false;
@@ -54,22 +53,30 @@ public class EmergencyAlertTests
         }
         await fixture.Driver.MarkStopArrivedAsync(fixture.Trip, fixture.Last.Id);
         await fixture.Driver.CompletedAsync(fixture.Trip);
-        Assert.Empty(fixture.Sender.Messages);
+        if (voided)
+            Assert.Empty(fixture.Sender.Messages);
+        else
+            Assert.Equal(((await fixture.Db.Users.FindAsync(1))!.PhoneNumber, "You have arrived at Johannesburg Park Station."),
+                Assert.Single(fixture.Sender.Messages));
         Assert.Empty(await fixture.EmergencyLogs());
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Send_failure_or_exception_is_recorded_and_never_retried(bool throws)
+    public async Task A_passenger_send_failure_does_not_prevent_the_contact_attempt(bool throws)
     {
-        await using var fixture = await Fixture.CreateAsync();
+        await using var fixture = await Fixture.CreateAsync(allowPassengerArrival: true);
         fixture.Sender.Throw = throws;
         fixture.Sender.Result = new(false, "Provider error containing +27820000001", null);
         Assert.True((await fixture.Driver.MarkStopArrivedAsync(fixture.Trip, fixture.Last.Id)).Success);
         Assert.True((await fixture.Driver.CompletedAsync(fixture.Trip)).Success);
         await fixture.Notifications.NotifyStopArrivedAsync(fixture.Last);
-        Assert.Single(fixture.Sender.Messages);
+        await AssertBothArrivalTextsAsync(fixture);
+        var passengerLog = await fixture.Db.NotificationLogs.SingleAsync(n =>
+            n.Type == NotificationType.Arrival && n.Channel == NotificationChannel.Sms);
+        Assert.Equal(NotificationStatus.Failed, passengerLog.Status);
+        Assert.Null(passengerLog.SentAt);
         var log = Assert.Single(await fixture.EmergencyLogs());
         Assert.Equal(NotificationStatus.Failed, log.Status);
         Assert.Null(log.SentAt);
@@ -78,10 +85,13 @@ public class EmergencyAlertTests
         Assert.DoesNotContain("We told", log.Message);
     }
 
-    [Fact]
-    public async Task Completion_without_arrival_alerts_only_final_stop_tickets_and_preserves_stop_state()
+    [Theory]
+    [InlineData(TripStopStatus.Pending)]
+    [InlineData(TripStopStatus.Skipped)]
+    public async Task Completion_alerts_only_final_stop_tickets_unless_that_stop_was_skipped(TripStopStatus status)
     {
-        await using var fixture = await Fixture.CreateAsync();
+        await using var fixture = await Fixture.CreateAsync(allowPassengerArrival: true);
+        fixture.Last.Status = status;
         fixture.Db.EmergencyContacts.Add(new EmergencyContact { UserId = 2, Name = "Dad", PhoneNumber = "+27820000002" });
         fixture.Db.Tickets.Add(new Ticket { UserId = 2, TripId = fixture.Trip.Id,
             DestinationTripStopId = fixture.First.Id, TicketReference = "INTERMEDIATE" });
@@ -89,9 +99,17 @@ public class EmergencyAlertTests
         await fixture.Db.SaveChangesAsync();
         Assert.True((await fixture.Driver.CompletedAsync(fixture.Trip)).Success);
         await fixture.Notifications.NotifyTripCompletedAsync(fixture.Trip);
-        Assert.Single(fixture.Sender.Messages);
-        Assert.Equal(1, Assert.Single(await fixture.EmergencyLogs()).UserId);
-        Assert.Equal(TripStopStatus.Pending, fixture.Last.Status);
+        if (status == TripStopStatus.Skipped)
+        {
+            Assert.Empty(fixture.Sender.Messages);
+            Assert.Empty(await fixture.Db.NotificationLogs.ToListAsync());
+        }
+        else
+        {
+            await AssertBothArrivalTextsAsync(fixture);
+            Assert.Equal(1, Assert.Single(await fixture.EmergencyLogs()).UserId);
+        }
+        Assert.Equal(status, fixture.Last.Status);
         Assert.Null(fixture.Last.ActualArrival);
     }
 
@@ -172,6 +190,14 @@ public class EmergencyAlertTests
         Assert.Equal("[]", await client.GetStringAsync("/api/notifications/my"));
     }
 
+    private static async Task AssertBothArrivalTextsAsync(Fixture fixture)
+    {
+        var passengerPhone = (await fixture.Db.Users.FindAsync(1))!.PhoneNumber;
+        Assert.Equal(2, fixture.Sender.Messages.Count);
+        Assert.Contains((passengerPhone, "You have arrived at Johannesburg Park Station."), fixture.Sender.Messages);
+        Assert.Contains(("+27820000001", "Hopon: Thandi has arrived safely at Johannesburg Park Station."), fixture.Sender.Messages);
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly TestDb _database;
@@ -204,10 +230,14 @@ public class EmergencyAlertTests
         public NotificationService Service(HoponDbContext db) => new(db,
             new PassengerNotificationWriter(db, NullLogger<PassengerNotificationWriter>.Instance), Clock, Sender, Options.Create(_options));
 
-        public static async Task<Fixture> CreateAsync(bool contact = true, bool enabled = true, bool allowEmergency = true)
+        public static async Task<Fixture> CreateAsync(bool contact = true, bool enabled = true,
+            bool allowEmergency = true, bool allowPassengerArrival = false)
         {
+            var types = new List<string>();
+            if (allowEmergency) types.Add(nameof(NotificationType.Emergency));
+            if (allowPassengerArrival) types.Add(nameof(NotificationType.Arrival));
             var fixture = new Fixture(await TestDb.CreateAsync(), new NotificationOptions { SmsEnabled = enabled,
-                SmsTypes = allowEmergency ? ["Emergency"] : [] });
+                SmsTypes = types.ToArray() });
             (await fixture.Db.Users.FindAsync(1))!.FullName = "  Thandi\tPrivate Surname  ";
             fixture.Db.Trips.Add(fixture.Trip);
             await fixture.Db.SaveChangesAsync();

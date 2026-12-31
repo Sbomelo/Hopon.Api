@@ -242,7 +242,9 @@ public class TripLifecycleTests
         {
             var db = scope.ServiceProvider.GetRequiredService<HoponDbContext>();
             Assert.Equal(TripStatus.Completed, (await db.Trips.FindAsync(101))!.Status);
-            Assert.Equal(NotificationType.Emergency, (await db.NotificationLogs.SingleAsync()).Type);
+            var notifications = await db.NotificationLogs.ToListAsync();
+            Assert.Single(notifications, n => n.Type == NotificationType.Emergency);
+            Assert.Equal(NotificationChannel.InApp, Assert.Single(notifications, n => n.Type == NotificationType.Arrival).Channel);
         }
         const string other = "/Admin/Trips/Details/102";
         Assert.Contains("Cancellation reason", await client.GetStringAsync(other));

@@ -8,7 +8,7 @@ public sealed class NotificationOptions
     public string[] SmsTypes { get; set; } =
     [
         nameof(NotificationType.Cancellation), nameof(NotificationType.Delay),
-        nameof(NotificationType.TenMinutesBefore), nameof(NotificationType.Emergency)
+        nameof(NotificationType.TenMinutesBefore), nameof(NotificationType.Arrival), nameof(NotificationType.Emergency)
     ];
 
     public bool SendsSms(NotificationType type) => SmsEnabled && SmsTypes.Contains(type.ToString(), StringComparer.OrdinalIgnoreCase);

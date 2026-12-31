@@ -23,7 +23,7 @@ namespace Hopon.Api.Tests;
 public class NotificationSchedulerTests
 {
     [Fact]
-    public async Task Upcoming_stop_sms_catches_up_once_and_arrival_sms_goes_to_the_saved_contact()
+    public async Task Upcoming_stop_sms_catches_up_once_then_arrival_texts_the_passenger_and_saved_contact()
     {
         await using var fixture = await SchedulerFixture.CreateAsync(smsEnabled: true);
         var sender = (FakeSmsSender)fixture.Services.GetRequiredService<Hopon.Api.Services.Sms.ISmsSender>();
@@ -49,9 +49,13 @@ public class NotificationSchedulerTests
         await db.SaveChangesAsync();
         Assert.True((await driver.MarkStopArrivedAsync(trip, fixture.FirstStopId)).Success);
         Assert.False((await driver.MarkStopArrivedAsync(trip, fixture.FirstStopId)).Success);
-        Assert.DoesNotContain(await fixture.Logs(), n => n.Type == NotificationType.Arrival && n.Channel == NotificationChannel.Sms);
-        var arrivalText = Assert.Single(sender.Messages, m => m.Message.Contains("has arrived"));
-        Assert.Equal(contactNumber, arrivalText.To);
+        var passengerText = Assert.Single(sender.Messages, m => m.To == reminder.To && m.Message == "You have arrived at Harrismith.");
+        Assert.Equal((await db.Users.FindAsync(1))!.PhoneNumber, passengerText.To);
+        var contactText = Assert.Single(sender.Messages, m => m.Message.Contains("has arrived"));
+        Assert.Equal(contactNumber, contactText.To);
+        Assert.Equal(new[] { 1, 5 }, (await fixture.Logs())
+            .Where(n => n.Type == NotificationType.Arrival && n.Channel == NotificationChannel.Sms)
+            .Select(n => n.UserId).OrderBy(id => id));
     }
 
     [Fact]
