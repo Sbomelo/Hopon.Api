@@ -36,14 +36,15 @@ Details, expand Cancel Trip, enter an optional reason and confirm cancellation.
 The server validates the transition even when the form is stale or a POST is
 crafted directly.
 
-Cancellation uses the existing channel policy. InApp is always requested; SMS is
-requested through the same notification service but requires both SmsEnabled and
-`Cancellation` in Notifications:SmsTypes. It is excluded from the default SMS
-allowlist. No new paid sends are enabled by default. Once per holder means one
-notification per enabled channel on the successful transition; subsequent
-cancellation attempts are rejected. Existing service delivery semantics remain:
-database changes, notifications and SignalR are separate operations, without an
-outbox, cross-request concurrency claim or automatic retry.
+Cancellation appears in Hopon for every active ticket holder. When notification SMS
+is enabled, the default SMS policy also texts those passengers. Hopon checks the
+stored trip status during the update so only one concurrent request can cancel the
+trip and send the alerts. Delivery runs after that update without automatic retries.
+
+A delay always appears in Hopon. Staff can enter an expected hold in minutes. The
+default SMS policy texts affected passengers when that report adds at least 30
+minutes. Hopon counts the time past scheduled departure for trips that have yet
+to start.
 
 ## Verification
 

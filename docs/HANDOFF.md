@@ -6,6 +6,11 @@ Companion to `AGENTS.md` (read that first). This file is the **source of truth f
 
 ## A. What is already built (verified in code)
 
+**Trip SMS alerts**
+- [x] Default SMS covers cancellations, staff-reported delays of at least 30 minutes, one upcoming-stop reminder and the saved emergency contact on arrival. Scheduled trips count only the part of a hold that extends beyond departure. A new qualifying hold can trigger another text after the trip resumes.
+- [x] The upcoming-stop SMS can catch up when the first estimate arrives inside five minutes. Regular reminders and the passenger arrival alert appear in Hopon.
+- [ ] Confirm real delivery with a consenting handset. Boarding-point changes and skipped-stop alerts require dedicated staff actions.
+
 **Login links and in-place navigation (2026-12-14)**
 - [x] Passenger and staff login link to each other. Passenger login exposes the light and dark toggle, and the preference carries through both areas on the shared origin.
 - [x] Staff links and forms render in place with browser history. The selected theme styles loading indicators, and the indicators respect reduced motion. In-place driver form submissions carry GPS sharing consent only for the same trip.

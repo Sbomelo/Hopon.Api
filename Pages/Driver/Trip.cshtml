@@ -137,6 +137,8 @@ else
             @if (t.Status == "InProgress")
             {
                 <form method="post" asp-page-handler="ReportDelay" class="hopon-form">
+                    <label asp-for="HoldMinutes">Expected stop time in minutes (optional)</label>
+                    <input asp-for="HoldMinutes" type="number" min="1" max="1440" />
                     <input type="text" asp-for="DelayReason"
                            placeholder="Reason — e.g. traffic, roadblock (optional)"
                            style="margin-bottom: 0.5rem;" />

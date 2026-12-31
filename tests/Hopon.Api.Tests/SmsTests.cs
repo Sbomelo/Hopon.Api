@@ -21,11 +21,12 @@ public class SmsTests
 {
     [Theory]
     [InlineData(false, NotificationType.Arrival, 0)]
-    [InlineData(true, NotificationType.Arrival, 1)]
+    [InlineData(true, NotificationType.Arrival, 0)]
+    [InlineData(true, NotificationType.Cancellation, 1)]
     [InlineData(true, NotificationType.Delay, 1)]
     [InlineData(true, NotificationType.FourHoursBefore, 0)]
     [InlineData(true, NotificationType.TwoHoursBefore, 0)]
-    [InlineData(true, NotificationType.ThirtyMinutesBefore, 1)]
+    [InlineData(true, NotificationType.ThirtyMinutesBefore, 0)]
     [InlineData(true, NotificationType.TenMinutesBefore, 1)]
     [InlineData(true, NotificationType.Emergency, 1)]
     public async Task Sms_is_sent_only_when_enabled_and_type_is_configured(bool enabled, NotificationType type, int expected)
@@ -47,7 +48,7 @@ public class SmsTests
         await using var database = await TestDb.CreateAsync();
         var sender = new FakeSmsSender { Result = new(false, "test failure", null) };
         var service = Service(database, sender, new NotificationOptions { SmsEnabled = true });
-        await service.CreateAsync(1, null, NotificationType.Arrival, "Test arrival", [NotificationChannel.InApp, NotificationChannel.Sms]);
+        await service.CreateAsync(1, null, NotificationType.TenMinutesBefore, "Test reminder", [NotificationChannel.InApp, NotificationChannel.Sms]);
         var logs = await database.Context.NotificationLogs.AsNoTracking().ToListAsync();
         var sms = Assert.Single(logs, l => l.Channel == NotificationChannel.Sms);
         Assert.Equal(NotificationStatus.Failed, sms.Status);

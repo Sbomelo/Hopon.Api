@@ -2,6 +2,7 @@ using Hopon.Api.Data;
 using Hopon.Api.Models;
 using Hopon.Api.Models.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Hopon.Api.Services.Interfaces;
 
 namespace Hopon.Api.Services.Notifications;
@@ -55,6 +56,7 @@ public sealed class NotificationSchedulerService : BackgroundService
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<HoponDbContext>();
         var notifications = scope.ServiceProvider.GetRequiredService<INotificationService>();
+        var smsOptions = scope.ServiceProvider.GetRequiredService<IOptions<NotificationOptions>>().Value;
         var now = _timeProvider.GetUtcNow().UtcDateTime.AddMinutes(_clockOffsetMinutes);
 
         var tickets = await db.Tickets.AsNoTracking()
@@ -74,10 +76,9 @@ public sealed class NotificationSchedulerService : BackgroundService
         var userIds = tickets.Select(t => t.UserId).Distinct().ToList();
         var existing = await db.NotificationLogs.AsNoTracking()
             .Where(n => n.TripId.HasValue && tripIds.Contains(n.TripId.Value) && userIds.Contains(n.UserId))
-            .Select(n => new { n.TripId, n.UserId, n.Type })
+            .Select(n => new { n.TripId, n.UserId, n.Type, n.Channel })
             .ToListAsync(cancellationToken);
-        var sentByPassenger = existing.GroupBy(n => (n.TripId!.Value, n.UserId))
-            .ToDictionary(g => g.Key, g => g.Select(n => n.Type).ToHashSet());
+        var history = existing.ToLookup(n => (n.TripId!.Value, n.UserId));
 
         foreach (var ticket in tickets)
         {
@@ -89,14 +90,28 @@ public sealed class NotificationSchedulerService : BackgroundService
                 if (!eta.HasValue || !isEstimate)
                     continue;
 
-                var sent = sentByPassenger.GetValueOrDefault((ticket.TripId, ticket.UserId)) ?? new HashSet<NotificationType>();
-                var due = NotificationThresholds.GetDue(now, eta.Value, sent);
-                if (!due.HasValue || sent.Contains(due.Value))
-                    continue;
+                var passengerHistory = history[(ticket.TripId, ticket.UserId)];
+                var sentInApp = passengerHistory.Where(n => n.Channel == NotificationChannel.InApp)
+                    .Select(n => n.Type).ToHashSet();
+                var due = NotificationThresholds.GetDue(now, eta.Value, sentInApp);
+                if (due.HasValue)
+                {
+                    var channels = due == NotificationType.TenMinutesBefore
+                        ? new[] { NotificationChannel.InApp }
+                        : new[] { NotificationChannel.InApp, NotificationChannel.Sms };
+                    await notifications.CreateAsync(ticket.UserId, ticket.TripId, due.Value,
+                        NotificationMessages.Reminder(due.Value, stop.Stop.Name, eta.Value, now), channels);
+                }
 
-                await notifications.CreateAsync(ticket.UserId, ticket.TripId, due.Value,
-                    NotificationMessages.Reminder(due.Value, stop.Stop.Name, eta.Value),
-                    [NotificationChannel.InApp, NotificationChannel.Sms]);
+                var remaining = eta.Value - now;
+                if (smsOptions.SendsSms(NotificationType.TenMinutesBefore)
+                    && remaining > TimeSpan.Zero && remaining <= TimeSpan.FromMinutes(10)
+                    && !passengerHistory.Any(n => n.Type == NotificationType.TenMinutesBefore && n.Channel == NotificationChannel.Sms))
+                {
+                    await notifications.CreateAsync(ticket.UserId, ticket.TripId, NotificationType.TenMinutesBefore,
+                        NotificationMessages.Reminder(NotificationType.TenMinutesBefore, stop.Stop.Name, eta.Value, now),
+                        [NotificationChannel.Sms]);
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

@@ -5,11 +5,15 @@ namespace Hopon.Api.Services.Notifications;
 
 public static class NotificationMessages
 {
-    public static string Reminder(NotificationType type, string stopName, DateTime stopEta)
+    public static string Reminder(NotificationType type, string stopName, DateTime stopEta, DateTime? now = null)
     {
         var time = SaTime.ToSa(stopEta).ToString("HH:mm", CultureInfo.InvariantCulture);
         if (type == NotificationType.TenMinutesBefore)
-            return $"Your bus is about 10 minutes away — get ready to get off at {stopName} (arriving around {time}).";
+        {
+            var minutes = now.HasValue ? Math.Max(1, (int)Math.Ceiling((stopEta - now.Value).TotalMinutes)) : 10;
+            var units = minutes == 1 ? "minute" : "minutes";
+            return $"Your bus is about {minutes} {units} away — get ready to get off at {stopName} (arriving around {time}).";
+        }
 
         var remaining = type switch
         {
