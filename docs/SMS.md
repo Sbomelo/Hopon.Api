@@ -33,7 +33,7 @@ No account was created, paid SMS sent, or credentials changed by this task.
 | `Twilio:FromNumber` | Required unless a Messaging Service SID is supplied |
 | `Twilio:MessagingServiceSid` | Alternative sender, takes precedence over FromNumber |
 | `Notifications:SmsEnabled` | `false`; master switch for **notification** SMS |
-| `Notifications:SmsTypes` | Defaults: `Cancellation`, `Delay`, `TenMinutesBefore`, `Emergency` |
+| `Notifications:SmsTypes` | Defaults: `Cancellation`, `Delay`, `TenMinutesBefore`, `Arrival`, `Emergency` |
 | `Otp:ExposeCodeInResponse` | `false` by default, `true` in Development; independent of SMS provider |
 
 Set real credentials with user-secrets locally; never commit them:
@@ -95,7 +95,7 @@ separate Emergency guard across channels; see `docs/EMERGENCY_ALERTS.md`.
 A downgrade to Task 5's index requires reconciling rows with both channels first;
 the Down migration deliberately does not delete notification history.
 
-The upcoming-stop SMS uses the last ten minutes before the passenger’s ETA, including when the first useful estimate arrives late. A major-delay SMS requires a reported hold with at least 30 minutes of impact. Scheduled trips count only the part of the hold beyond departure. The passenger’s arrival appears in Hopon, and the saved contact receives the arrival SMS. Reminder SMS attempts are once per channel, including Failed attempts.
+The upcoming-stop SMS uses the last ten minutes before the passenger’s ETA, including when the first useful estimate arrives late. A major-delay SMS requires a reported hold with at least 30 minutes of impact. Scheduled trips count only the part of the hold beyond departure. The passenger receives an arrival SMS and an alert in Hopon. A saved emergency contact receives a separate arrival SMS. Reminder SMS attempts are once per channel, including Failed attempts.
 They are not automatically retried, to avoid repeat costs after ambiguous timeouts.
 Notifications already created before enabling SMS are not backfilled. There is no
 outbox/crash recovery between claiming Pending and updating the result; an interrupted

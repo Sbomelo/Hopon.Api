@@ -49,7 +49,7 @@ namespace Hopon.Api.Services
                     continue;
 
                 var phone = await _db.Users.Where(u => u.Id == userId).Select(u => u.PhoneNumber).SingleAsync();
-                var result = await _smsSender.SendAsync(phone, message);
+                var result = await TrySendSmsAsync(phone, message);
                 log.Status = result.Success ? NotificationStatus.Sent : NotificationStatus.Failed;
                 log.SentAt = result.Success ? _timeProvider.GetUtcNow().UtcDateTime : null;
                 await _db.SaveChangesAsync();
@@ -58,9 +58,12 @@ namespace Hopon.Api.Services
 
         public async Task NotifyStopArrivedAsync(TripStop stop)
         {
+            if (stop.Status == TripStopStatus.Skipped)
+                return;
+
             var userIds = await _db.Tickets.AsNoTracking()
                 .Where(t => t.IsActive && t.TripId == stop.TripId && t.DestinationTripStopId == stop.Id)
-                .Select(t => t.UserId).ToListAsync();
+                .Select(t => t.UserId).Distinct().ToListAsync();
             if (userIds.Count == 0)
                 return;
 
@@ -74,7 +77,7 @@ namespace Hopon.Api.Services
                     continue;
 
                 await CreateAsync(userId, stop.TripId, NotificationType.Arrival,
-                    NotificationMessages.Arrival(stop.Stop.Name), [NotificationChannel.InApp]);
+                    NotificationMessages.Arrival(stop.Stop.Name), [NotificationChannel.InApp, NotificationChannel.Sms]);
             }
 
             await NotifyEmergencyContactsAsync(stop);
@@ -88,7 +91,7 @@ namespace Hopon.Api.Services
             var lastStop = await _db.TripStops.AsNoTracking().Include(s => s.Stop)
                 .Where(s => s.TripId == trip.Id).OrderByDescending(s => s.SequenceOrder).FirstOrDefaultAsync();
             if (lastStop != null)
-                await NotifyEmergencyContactsAsync(lastStop);
+                await NotifyStopArrivedAsync(lastStop);
         }
 
         private async Task NotifyEmergencyContactsAsync(TripStop stop)
@@ -122,17 +125,8 @@ namespace Hopon.Api.Services
                     continue;
 
                 var firstName = recipient.FullName.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Passenger";
-                SmsSendResult result;
-                try
-                {
-                    result = await _smsSender.SendAsync(recipient.ContactNumber,
-                        $"Hopon: {firstName} has arrived safely at {stop.Stop.Name}.");
-                }
-                catch (Exception)
-                {
-                    // Never persist provider exception text: it may contain the contact's number.
-                    result = new SmsSendResult(false, null, null);
-                }
+                var result = await TrySendSmsAsync(recipient.ContactNumber,
+                    $"Hopon: {firstName} has arrived safely at {stop.Stop.Name}.");
 
                 if (result.Success && !result.IsSimulated)
                 {
@@ -148,6 +142,19 @@ namespace Hopon.Api.Services
                         : $"We could not tell {recipient.ContactName} you arrived. SMS failed.";
                 }
                 await _db.SaveChangesAsync();
+            }
+        }
+
+        private async Task<SmsSendResult> TrySendSmsAsync(string phoneNumber, string message)
+        {
+            try
+            {
+                return await _smsSender.SendAsync(phoneNumber, message);
+            }
+            catch (Exception)
+            {
+                // Provider exception text can contain phone numbers or message bodies.
+                return new SmsSendResult(false, null, null);
             }
         }
 

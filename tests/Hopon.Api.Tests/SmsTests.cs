@@ -21,7 +21,7 @@ public class SmsTests
 {
     [Theory]
     [InlineData(false, NotificationType.Arrival, 0)]
-    [InlineData(true, NotificationType.Arrival, 0)]
+    [InlineData(true, NotificationType.Arrival, 1)]
     [InlineData(true, NotificationType.Cancellation, 1)]
     [InlineData(true, NotificationType.Delay, 1)]
     [InlineData(true, NotificationType.FourHoursBefore, 0)]

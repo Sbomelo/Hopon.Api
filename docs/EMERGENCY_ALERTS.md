@@ -2,7 +2,7 @@
 
 Driver stop arrival calls `INotificationService` after saving the arrival. Active
 tickets ending at that stop qualify if their passenger has a saved emergency
-contact. The contact does not need a Hopon account. SMS goes to the contact's
+contact. Hopon also sends the ticket holder a separate arrival SMS and posts their in-app arrival alert. The contact does not need a Hopon account. SMS goes to the contact's
 stored number through `ISmsSender` with exactly:
 
 ```text
@@ -33,11 +33,12 @@ behavior is unchanged.
 ## Completion fallback and duplicate prevention
 
 `TripLifecycleService.CompletedAsync` saves completion and then checks tickets ending
-at the highest `TripStop.SequenceOrder` of that trip. This covers a driver who
-completes without marking the final stop Arrived, including a final stop already
-marked Departed or Skipped. It does not invent stop arrival timestamps/statuses or
-send arrival alerts for missed intermediate stops. Trips without stops and legacy
-tickets without destinations are skipped.
+at the highest `TripStop.SequenceOrder` of that trip. If staff complete the trip
+without recording the final arrival, Hopon sends the eligible passenger and
+emergency-contact texts. A final stop marked Departed still qualifies. An explicit
+Skipped status suppresses both arrival texts. Stop timestamps and statuses are
+preserved. Intermediate stops, trips without stops and tickets without destinations
+do not qualify for this fallback.
 
 Migration `20261117124718_AddUniqueEmergencyAlerts` adds a filtered unique key on
 `(UserId, TripId, Type)` where `Type = Emergency` and `TripId` is set. It spans all
