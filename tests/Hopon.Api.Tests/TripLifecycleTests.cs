@@ -115,9 +115,9 @@ public class TripLifecycleTests
     }
 
     [Theory]
-    [InlineData(null, "Your trip has been cancelled.")]
-    [InlineData("  ", "Your trip has been cancelled.")]
-    [InlineData(" Road closed ", "Your trip has been cancelled. Road closed")]
+    [InlineData(null, "Your trip has been cancelled. Contact your bus operator for rebooking or refund options.")]
+    [InlineData("  ", "Your trip has been cancelled. Contact your bus operator for rebooking or refund options.")]
+    [InlineData(" Road closed ", "Your trip has been cancelled. Road closed. Contact your bus operator for rebooking or refund options.")]
     public async Task Cancellation_notifies_each_active_holder_once_and_broadcasts(string? reason, string message)
     {
         await using var fixture = await Fixture.CreateAsync(TripStatus.Scheduled);
@@ -153,7 +153,7 @@ public class TripLifecycleTests
         Assert.Equal(allowSms ? 4 : 2, logs.Count);
         Assert.Equal(allowSms ? 2 : 0, fixture.Sender.Messages.Count);
         Assert.All(logs.GroupBy(n => new { n.UserId, n.Channel }), group => Assert.Single(group));
-        Assert.All(fixture.Sender.Messages, sms => Assert.Equal("Your trip has been cancelled.", sms.Message));
+        Assert.All(fixture.Sender.Messages, sms => Assert.Equal("Your trip has been cancelled. Contact your bus operator for rebooking or refund options.", sms.Message));
     }
 
     [Fact]

@@ -66,7 +66,7 @@ namespace Hopon.Api.Controllers
         public async Task<IActionResult> ReportDelay(int tripId, [FromBody] DelayedRequestDto dto)
         {
             var trip = (Trip)HttpContext.Items["DriverTrip"]!;
-            var (success, error) = await _tripService.ReportDelayedAsync(trip, dto.Reason ?? string.Empty);
+            var (success, error) = await _tripService.ReportDelayedAsync(trip, dto.Reason ?? string.Empty, dto.HoldMinutes);
 
             return success ? Ok(new { message = "Delay reported.", status = trip.Status.ToString() })
                            : BadRequest(error);

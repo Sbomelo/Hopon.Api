@@ -22,6 +22,7 @@ namespace Hopon.Api.Pages.Driver
         public string? ActionMessage { get; set; }
         public bool ActionSuccess { get; set; }
 
+        [BindProperty] public int? HoldMinutes { get; set; }
         [BindProperty] public string DelayReason { get; set; } = string.Empty;
         [BindProperty] public int LocationTripId { get; set; }
         [BindProperty] public double Latitude { get; set; }
@@ -89,7 +90,12 @@ namespace Hopon.Api.Pages.Driver
             var trip = await LoadTrackedTripAsync();
             if (trip is null) return await NoTripResult();
 
-            var (ok, err) = await _tripService.ReportDelayedAsync(trip, DelayReason ?? string.Empty);
+            if (ModelState[nameof(HoldMinutes)]?.Errors.Count > 0)
+            {
+                Response.StatusCode = StatusCodes.Status400BadRequest;
+                return await Refresh(false, "Expected hold must be a whole number of minutes.");
+            }
+            var (ok, err) = await _tripService.ReportDelayedAsync(trip, DelayReason ?? string.Empty, HoldMinutes);
             return await Refresh(ok, ok ? "⚠️ Delay reported — passengers have been notified." : err!);
         }
 

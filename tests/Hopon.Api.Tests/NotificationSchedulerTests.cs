@@ -23,27 +23,66 @@ namespace Hopon.Api.Tests;
 public class NotificationSchedulerTests
 {
     [Fact]
-    public async Task Scheduler_arrival_and_delay_share_sms_policy_and_do_not_repeat_reminder_or_arrival_sms()
+    public async Task Upcoming_stop_sms_catches_up_once_and_arrival_sms_goes_to_the_saved_contact()
     {
         await using var fixture = await SchedulerFixture.CreateAsync(smsEnabled: true);
         var sender = (FakeSmsSender)fixture.Services.GetRequiredService<Hopon.Api.Services.Sms.ISmsSender>();
         fixture.Clock.Advance(TimeSpan.FromMinutes(270));
         await fixture.Scheduler.RunOnceAsync();
-        await fixture.Scheduler.RunOnceAsync();
-        Assert.Contains("Harrismith", Assert.Single(sender.Messages).Message);
-        var logs = await fixture.Logs();
-        Assert.Equal(2, logs.Count(n => n.Type == NotificationType.ThirtyMinutesBefore));
-        Assert.Equal(NotificationChannel.InApp, Assert.Single(logs, n => n.Type == NotificationType.TwoHoursBefore).Channel);
+        Assert.Empty(sender.Messages);
+        Assert.Equal(NotificationChannel.InApp, Assert.Single(await fixture.Logs(),
+            n => n.Type == NotificationType.ThirtyMinutesBefore).Channel);
 
+        fixture.Clock.Advance(TimeSpan.FromMinutes(26));
+        await fixture.Scheduler.RunOnceAsync();
+        await fixture.Scheduler.RunOnceAsync();
+        var reminder = Assert.Single(sender.Messages);
+        Assert.Contains("about 4 minutes", reminder.Message);
+        Assert.Contains("Harrismith", reminder.Message);
+
+        using var scope = fixture.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<HoponDbContext>();
+        var trip = (await db.Trips.FindAsync(fixture.TripId))!;
+        var driver = scope.ServiceProvider.GetRequiredService<ITripLifecycleService>();
+        const string contactNumber = "+27600000999";
+        db.EmergencyContacts.Add(new EmergencyContact { UserId = 1, Name = "Pickup contact", PhoneNumber = contactNumber });
+        await db.SaveChangesAsync();
+        Assert.True((await driver.MarkStopArrivedAsync(trip, fixture.FirstStopId)).Success);
+        Assert.False((await driver.MarkStopArrivedAsync(trip, fixture.FirstStopId)).Success);
+        Assert.DoesNotContain(await fixture.Logs(), n => n.Type == NotificationType.Arrival && n.Channel == NotificationChannel.Sms);
+        var arrivalText = Assert.Single(sender.Messages, m => m.Message.Contains("has arrived"));
+        Assert.Equal(contactNumber, arrivalText.To);
+    }
+
+    [Fact]
+    public async Task Only_new_major_holds_text_passengers_who_still_have_a_stop_ahead()
+    {
+        await using var fixture = await SchedulerFixture.CreateAsync(smsEnabled: true);
+        var sender = (FakeSmsSender)fixture.Services.GetRequiredService<Hopon.Api.Services.Sms.ISmsSender>();
         using var scope = fixture.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<HoponDbContext>();
         var driver = scope.ServiceProvider.GetRequiredService<ITripLifecycleService>();
         var trip = (await db.Trips.FindAsync(fixture.TripId))!;
         Assert.True((await driver.MarkStopArrivedAsync(trip, fixture.FirstStopId)).Success);
-        Assert.False((await driver.MarkStopArrivedAsync(trip, fixture.FirstStopId)).Success);
-        Assert.Equal(2, (await fixture.Logs()).Count(n => n.Type == NotificationType.Arrival && n.Channel == NotificationChannel.Sms));
-        Assert.True((await driver.ReportDelayedAsync(trip, "Traffic")).Success);
-        Assert.Contains(sender.Messages, m => m.Message.Contains("Traffic"));
+        sender.Messages.Clear();
+
+        Assert.True((await driver.ReportDelayedAsync(trip, "Operator checking the bus")).Success);
+        Assert.True((await driver.ResumeFromDelayAsync(trip)).Success);
+        Assert.True((await driver.ReportDelayedAsync(trip, "Traffic", 29)).Success);
+        Assert.True((await driver.ResumeFromDelayAsync(trip)).Success);
+        Assert.Empty(sender.Messages);
+        Assert.True((await driver.ReportDelayedAsync(trip, "Road closed", 30)).Success);
+        Assert.False((await driver.ReportDelayedAsync(trip, "Duplicate report", 60)).Success);
+        var remainingPassenger = (await db.Users.FindAsync(2))!.PhoneNumber;
+        var message = Assert.Single(sender.Messages, sms => sms.To == remainingPassenger);
+        var arrivedPassenger = (await db.Users.FindAsync(1))!.PhoneNumber;
+        Assert.DoesNotContain(sender.Messages, sms => sms.To == arrivedPassenger);
+        Assert.Contains("30 minutes", message.Message);
+        Assert.Contains("Road closed", message.Message);
+        Assert.Equal((await db.Users.FindAsync(2))!.PhoneNumber, message.To);
+        Assert.True((await driver.ResumeFromDelayAsync(trip)).Success);
+        Assert.True((await driver.ReportDelayedAsync(trip, "New hold", 45)).Success);
+        Assert.Equal(2, sender.Messages.Count(sms => sms.To == remainingPassenger));
     }
 
     [Fact]

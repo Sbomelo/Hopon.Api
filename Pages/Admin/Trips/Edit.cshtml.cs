@@ -24,6 +24,7 @@ namespace Hopon.Api.Pages.Admin.Trips
         }
 
         [BindProperty] public string? DelayReason { get; set; }
+        [BindProperty] public int? HoldMinutes { get; set; }
         [TempData] public string? LifecycleError { get; set; }
         public TripStatus Status { get; set; }
 
@@ -103,8 +104,15 @@ namespace Hopon.Api.Pages.Admin.Trips
             }
         }
 
-        public Task<IActionResult> OnPostMarkDelayedAsync()
-            => ChangeStatusAsync(AdminTripAction.Delay, DelayReason);
+        public async Task<IActionResult> OnPostMarkDelayedAsync()
+        {
+            if (ModelState.TryGetValue(nameof(HoldMinutes), out var hold) && hold.Errors.Count > 0)
+            {
+                LifecycleError = "Expected hold must be a whole number of minutes.";
+                return RedirectToPage(new { id = Id });
+            }
+            return await ChangeStatusAsync(AdminTripAction.Delay, DelayReason, HoldMinutes);
+        }
 
         public Task<IActionResult> OnPostResumeAsync()
             => ChangeStatusAsync(AdminTripAction.Resume);
@@ -112,9 +120,9 @@ namespace Hopon.Api.Pages.Admin.Trips
         public Task<IActionResult> OnPostMarkCompletedAsync()
             => ChangeStatusAsync(AdminTripAction.Complete);
 
-        private async Task<IActionResult> ChangeStatusAsync(AdminTripAction action, string? reason = null)
+        private async Task<IActionResult> ChangeStatusAsync(AdminTripAction action, string? reason = null, int? holdMinutes = null)
         {
-            var (found, success, error) = await _actions.ApplyAsync(Id, action, reason);
+            var (found, success, error) = await _actions.ApplyAsync(Id, action, reason, holdMinutes);
             if (!found)
                 return NotFound();
             if (!success)

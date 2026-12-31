@@ -74,7 +74,7 @@ namespace Hopon.Api.Services
                     continue;
 
                 await CreateAsync(userId, stop.TripId, NotificationType.Arrival,
-                    NotificationMessages.Arrival(stop.Stop.Name), [NotificationChannel.InApp, NotificationChannel.Sms]);
+                    NotificationMessages.Arrival(stop.Stop.Name), [NotificationChannel.InApp]);
             }
 
             await NotifyEmergencyContactsAsync(stop);
@@ -151,24 +151,31 @@ namespace Hopon.Api.Services
             }
         }
 
-        public async Task NotifyTripDelayedAsync(Trip trip, string reason)
+        public async Task NotifyTripDelayedAsync(Trip trip, string reason, int? delayMinutes = null)
         {
-            var userIds = await _db.Tickets
-                                   .Where(t => t.TripId == trip.Id && t.IsActive)
-                                   .Select(t => t.UserId)
-                                   .ToListAsync();
+            var recipients = await _db.Tickets.AsNoTracking()
+                .Where(t => t.TripId == trip.Id && t.IsActive)
+                .Select(t => new
+                {
+                    t.UserId,
+                    StillTravelling = (t.DestinationTripStop == null || t.DestinationTripStop.Status == TripStopStatus.Pending)
+                        && !t.BoardingLogs.Any(b => b.EventType == BoardingEventType.Alighted)
+                })
+                .ToListAsync();
 
+            var message = delayMinutes is >= 1
+                ? $"Your bus is delayed by about {delayMinutes} minutes."
+                : "Your bus has been delayed.";
+            if (!string.IsNullOrWhiteSpace(reason))
+                message += $" {reason.Trim()}";
 
-            if (userIds.Count == 0)
-                return;
-
-            var message = string.IsNullOrWhiteSpace(reason)
-                                 ? "Your bus has been delayed."
-                                 : $"Your bus has been delayed: {reason}";
-
-            foreach (var userId in userIds)
-                await CreateAsync(userId, trip.Id, NotificationType.Delay, message,
-                    [NotificationChannel.InApp, NotificationChannel.Sms]);
+            foreach (var passenger in recipients.GroupBy(r => r.UserId))
+            {
+                var channels = delayMinutes is >= 30 && passenger.Any(r => r.StillTravelling)
+                    ? new[] { NotificationChannel.InApp, NotificationChannel.Sms }
+                    : new[] { NotificationChannel.InApp };
+                await CreateAsync(passenger.Key, trip.Id, NotificationType.Delay, message, channels);
+            }
         }
 
         public async Task NotifyTripCancelledAsync(Trip trip, string? reason)
@@ -179,6 +186,8 @@ namespace Hopon.Api.Services
             var message = "Your trip has been cancelled.";
             if (!string.IsNullOrWhiteSpace(reason))
                 message += $" {reason.Trim()}";
+
+            message = $"{message.TrimEnd('.', '!', '?')}. Contact your bus operator for rebooking or refund options.";
 
             foreach (var userId in userIds)
                 await CreateAsync(userId, trip.Id, NotificationType.Cancellation, message,

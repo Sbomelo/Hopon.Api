@@ -43,18 +43,31 @@ namespace Hopon.Api.Services
 
             return (true, null);
         }
-        public async Task<(bool Success, string? Error)> ReportDelayedAsync(Trip trip, string reason)
+        public async Task<(bool Success, string? Error)> ReportDelayedAsync(Trip trip, string reason, int? holdMinutes = null)
         {
-            if (!TripStatusRules.CanTransition(trip.Status, TripStatus.Delayed))
+            var previousStatus = trip.Status;
+            if (!TripStatusRules.CanTransition(previousStatus, TripStatus.Delayed))
                 return InvalidTransition(trip, TripStatus.Delayed);
 
-            trip.Status = TripStatus.Delayed;
+            if (holdMinutes is < 1 or > 1440)
+                return (false, "Expected hold must be between 1 and 1440 minutes.");
 
-            await _db.SaveChangesAsync();
+            var now = _clock.GetUtcNow().UtcDateTime;
+            var expectedResume = holdMinutes.HasValue ? now.AddMinutes(holdMinutes.Value) : (DateTime?)null;
+            var delayStartsAt = previousStatus == TripStatus.Scheduled && trip.ScheduledDeparture > now
+                ? trip.ScheduledDeparture : now;
+            var delayMinutes = expectedResume.HasValue
+                ? Math.Max(0, (int)Math.Floor((expectedResume.Value - delayStartsAt).TotalMinutes)) : (int?)null;
+
+            var updated = await _db.Trips.Where(t => t.Id == trip.Id && t.Status == previousStatus)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.Status, TripStatus.Delayed));
+            if (updated == 0)
+                return (false, "Trip status changed. Refresh before reporting another delay.");
+            await _db.Entry(trip).ReloadAsync();
 
             _logger.LogInformation("Trip {TripId} delayed: {Reason}", trip.Id, reason);
 
-            await _notificationService.NotifyTripDelayedAsync(trip, reason);
+            await _notificationService.NotifyTripDelayedAsync(trip, reason, delayMinutes);
 
             await BroadcastStatusAsync(trip, reason: reason);
 
@@ -91,11 +104,15 @@ namespace Hopon.Api.Services
         }
         public async Task<(bool Success, string? Error)> CancelAsync(Trip trip, string? reason)
         {
-            if (!TripStatusRules.CanTransition(trip.Status, TripStatus.Cancelled))
+            var previousStatus = trip.Status;
+            if (!TripStatusRules.CanTransition(previousStatus, TripStatus.Cancelled))
                 return InvalidTransition(trip, TripStatus.Cancelled);
 
-            trip.Status = TripStatus.Cancelled;
-            await _db.SaveChangesAsync();
+            var updated = await _db.Trips.Where(t => t.Id == trip.Id && t.Status == previousStatus)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.Status, TripStatus.Cancelled));
+            if (updated == 0)
+                return (false, "Trip status changed. Refresh before cancelling.");
+            await _db.Entry(trip).ReloadAsync();
 
             await _notificationService.NotifyTripCancelledAsync(trip, reason);
             await BroadcastStatusAsync(trip, reason);
