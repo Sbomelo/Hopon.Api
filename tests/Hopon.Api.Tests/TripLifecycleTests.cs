@@ -200,7 +200,7 @@ public class TripLifecycleTests
             .Select(n => new { n.UserId, n.TripId, n.Type, n.Channel, n.Message, n.Status, n.CreatedAt, n.SentAt }).ToListAsync();
         Assert.Single(logs);
         Assert.Equal(NotificationType.Delay, logs[0].Type);
-        Assert.Equal("Your bus has been delayed: Traffic", logs[0].Message);
+        Assert.Equal("Your bus has been delayed. Traffic", logs[0].Message);
         return (JsonSerializer.Serialize(logs), JsonSerializer.Serialize(Assert.Single(hub.Calls)));
     }
 
